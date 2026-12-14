@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const util = require('util');
 const os = require('os');
+const crypto = require('crypto');
 
 const registry = require('./lib/registry');
 const remote = require('./lib/remote');
@@ -49,6 +50,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const AUTH_TOKEN = process.env.AUTH_TOKEN || 'changeme';
 const PORT = process.env.PORT || 3619;
+// Interface to listen on. Unset = all interfaces. Behind a tunnel / reverse
+// proxy set HOST=127.0.0.1 so the port can't be reached directly, bypassing it.
+const HOST = process.env.HOST || undefined;
 const WORK_DIR = process.env.WORK_DIR || '/root/workspace';
 const CLAUDE_USER = process.env.CLAUDE_USER || 'termi';
 const LOCAL_ID = 'local';
@@ -101,42 +105,95 @@ app.post('/upload', express.raw({ type: () => true, limit: UPLOAD_MAX }), async 
 
 // ── File downloads ────────────────────────────────────
 // Deliberately narrow: only regular files under /tmp, symlinks resolved
-// BEFORE the check so /tmp/evil -> /etc/shadow can't escape. Token comes in
-// a header (fetch → blob client-side), never in the URL.
+// BEFORE the check so /tmp/evil -> /etc/shadow can't escape.
+//
+// Files can be large (up to DOWNLOAD_MAX), so the browser must stream them
+// straight to disk — a fetch → blob would hold the whole file in the page's
+// memory. A native browser download can't send the auth header, and the token
+// must never be in a URL, so the client first trades the token (header) for a
+// short-lived single-use ticket bound to one file, then navigates to it.
 const DOWNLOAD_ROOT = '/tmp/';
-const DOWNLOAD_MAX = 100 * 1024 * 1024;
+const DOWNLOAD_MAX = 2 * 1024 * 1024 * 1024;
+const DOWNLOAD_MAX_LABEL = '2GB';
+const DOWNLOAD_TICKET_TTL = 60 * 1000;
+const downloadTickets = new Map(); // ticket → { serverId, path, exp }
 
-app.get('/download', async (req, res) => {
-  if (req.headers['x-termi-token'] !== AUTH_TOKEN) return res.status(401).json({ error: 'unauthorized' });
-  const serverId = String(req.query.serverId || LOCAL_ID);
-  const asked = path.posix.normalize(String(req.query.path || ''));
-  if (!asked.startsWith(DOWNLOAD_ROOT)) return res.status(403).json({ error: 'only files under /tmp can be downloaded (for now)' });
-  const fname = (path.posix.basename(asked) || 'file').replace(/[^\w.\-]+/g, '-');
-  const serve = (size, stream) => {
-    console.log('[download]', serverId, asked, size, 'bytes');
-    res.setHeader('content-type', 'application/octet-stream');
-    res.setHeader('content-length', size);
-    res.setHeader('content-disposition', `attachment; filename="${fname}"`);
-    stream.on('error', () => { try { res.destroy(); } catch (_) {} });
-    stream.pipe(res);
-  };
+function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
+
+// Validate a download request and open the file. Resolves to
+// { size, stream(), close() }; rejects with an error carrying an HTTP status.
+async function resolveDownload(serverId, rawPath) {
+  const asked = path.posix.normalize(String(rawPath || ''));
+  if (!asked.startsWith(DOWNLOAD_ROOT)) throw httpError(403, 'only files under /tmp can be downloaded (for now)');
+  const tooBig = () => httpError(413, `file larger than ${DOWNLOAD_MAX_LABEL}`);
   try {
     if (serverId === LOCAL_ID) {
       const real = fs.realpathSync(asked);
-      if (!real.startsWith(DOWNLOAD_ROOT)) return res.status(403).json({ error: 'path resolves outside /tmp' });
+      if (!real.startsWith(DOWNLOAD_ROOT)) throw httpError(403, 'path resolves outside /tmp');
       const st = fs.statSync(real);
-      if (!st.isFile()) return res.status(400).json({ error: 'not a regular file' });
-      if (st.size > DOWNLOAD_MAX) return res.status(413).json({ error: 'file larger than 100MB' });
-      return serve(st.size, fs.createReadStream(real));
+      if (!st.isFile()) throw httpError(400, 'not a regular file');
+      if (st.size > DOWNLOAD_MAX) throw tooBig();
+      return { asked, size: st.size, stream: () => fs.createReadStream(real), close: () => {} };
     }
     const dl = await remote.openDownload(serverId, asked);
-    if (!dl.real.startsWith(DOWNLOAD_ROOT)) { dl.close(); return res.status(403).json({ error: 'path resolves outside /tmp' }); }
-    if (!dl.isFile) { dl.close(); return res.status(400).json({ error: 'not a regular file' }); }
-    if (dl.size > DOWNLOAD_MAX) { dl.close(); return res.status(413).json({ error: 'file larger than 100MB' }); }
-    serve(dl.size, dl.stream());
+    let bad = null;
+    if (!dl.real.startsWith(DOWNLOAD_ROOT)) bad = httpError(403, 'path resolves outside /tmp');
+    else if (!dl.isFile) bad = httpError(400, 'not a regular file');
+    else if (dl.size > DOWNLOAD_MAX) bad = tooBig();
+    if (bad) { dl.close(); throw bad; }
+    return { asked, size: dl.size, stream: dl.stream, close: dl.close };
   } catch (err) {
-    res.status(404).json({ error: err.code === 'ENOENT' ? 'file not found' : err.message });
+    if (err.status) throw err;
+    throw httpError(404, err.code === 'ENOENT' ? 'file not found' : err.message);
   }
+}
+
+// Step 1: token (header) → ticket. The file is checked here too, so a bad
+// path or an oversized file comes back as a JSON error the UI can show.
+app.post('/download/ticket', async (req, res) => {
+  if (req.headers['x-termi-token'] !== AUTH_TOKEN) return res.status(401).json({ error: 'unauthorized' });
+  const serverId = String(req.query.serverId || LOCAL_ID);
+  try {
+    const dl = await resolveDownload(serverId, req.query.path);
+    dl.close();
+    const now = Date.now();
+    for (const [k, t] of downloadTickets) if (t.exp < now) downloadTickets.delete(k);
+    const ticket = crypto.randomBytes(24).toString('hex');
+    downloadTickets.set(ticket, { serverId, path: dl.asked, exp: now + DOWNLOAD_TICKET_TTL });
+    res.json({ ticket, size: dl.size });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Step 2: stream the file. Authorized by a ticket (which fixes the server and
+// path) or, for scripts, by the token header with serverId + path.
+app.get('/download', async (req, res) => {
+  let serverId, asked;
+  const ticket = req.query.ticket ? downloadTickets.get(String(req.query.ticket)) : null;
+  if (req.query.ticket) {
+    downloadTickets.delete(String(req.query.ticket)); // single use
+    if (!ticket || ticket.exp < Date.now()) return res.status(401).json({ error: 'download link expired — try again' });
+    ({ serverId, path: asked } = ticket);
+  } else {
+    if (req.headers['x-termi-token'] !== AUTH_TOKEN) return res.status(401).json({ error: 'unauthorized' });
+    serverId = String(req.query.serverId || LOCAL_ID);
+    asked = req.query.path;
+  }
+  let dl;
+  try { dl = await resolveDownload(serverId, asked); }
+  catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
+  const fname = (path.posix.basename(dl.asked) || 'file').replace(/[^\w.\-]+/g, '-');
+  console.log('[download]', serverId, dl.asked, dl.size, 'bytes');
+  res.setHeader('content-type', 'application/octet-stream');
+  res.setHeader('content-length', dl.size);
+  res.setHeader('content-disposition', `attachment; filename="${fname}"`);
+  res.setHeader('cache-control', 'no-store');
+  const stream = dl.stream();
+  stream.on('error', () => { try { res.destroy(); } catch (_) {} });
+  // A cancelled download must not leave the file (or SFTP channel) open.
+  res.on('close', () => { try { stream.destroy(); } catch (_) {} dl.close(); });
+  stream.pipe(res);
 });
 
 // ── Per-server chat state ─────────────────────────────
@@ -1490,7 +1547,7 @@ function startMonitor() {
 
 // ── Start server ─────────────────────────────────────────
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Agent UI on port ${PORT} | workdir: ${WORK_DIR}`));
+  server.listen(PORT, HOST, () => console.log(`Agent UI on ${HOST || '*'}:${PORT} | workdir: ${WORK_DIR}`));
   startMonitor();
   startWatchers();
   console.log('[push]', notify.pushAvailable() ? 'web-push ready' : 'web-push not installed — in-app alerts only');

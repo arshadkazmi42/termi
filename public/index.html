@@ -2269,6 +2269,7 @@
     if(h)return h+'h '+m+'m';
     return m+'m';
   }
+  function fmtBytes(n){ n=+n||0; const u=['B','KB','MB','GB']; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++;} return (i&&n<100?n.toFixed(1):Math.round(n))+u[i]; }
   function fmtGb(kb){ return kb?(kb/1048576).toFixed(kb>=104857600?0:1)+'G':'–'; }
   function ago(t){
     if(!t)return '';
@@ -3074,23 +3075,23 @@
   $('termInputForm').addEventListener('submit',e=>{e.preventDefault();termSend(true);});
 
   // Download in the terminal view: type a /tmp path in the input, tap ↓.
-  // fetch → blob keeps the token in a header instead of the URL.
+  // The token goes in a header to get a one-time ticket; the browser then
+  // downloads the ticket URL natively, streaming to disk (files up to 2GB —
+  // far too big to hold in page memory as a blob).
   $('termDlBtn').addEventListener('click',async ()=>{
     const p=$('termInput').value.trim();
     if(!p){ showToast('type the /tmp file path to download'); return; }
-    haptic('light'); showToast('downloading...');
+    haptic('light'); showToast('preparing download...');
     try{
-      const res=await fetch('/download?serverId='+encodeURIComponent(route.server||curServer)+'&path='+encodeURIComponent(p),
-        {headers:{'x-termi-token':token}});
-      if(!res.ok){ const j=await res.json().catch(()=>({})); throw new Error(j.error||('failed ('+res.status+')')); }
-      const blob=await res.blob();
+      const res=await fetch('/download/ticket?serverId='+encodeURIComponent(route.server||curServer)+'&path='+encodeURIComponent(p),
+        {method:'POST',headers:{'x-termi-token':token}});
+      const j=await res.json().catch(()=>({}));
+      if(!res.ok||!j.ticket) throw new Error(j.error||('failed ('+res.status+')'));
       const name=p.split('/').pop()||'file';
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a'); a.href=url; a.download=name;
+      const a=document.createElement('a'); a.href='/download?ticket='+encodeURIComponent(j.ticket); a.download=name;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),10000);
       $('termInput').value='';
-      showToast('downloaded '+name); haptic('medium');
+      showToast('downloading '+name+' ('+fmtBytes(j.size)+')'); haptic('medium');
     }catch(err){ showToast('download failed: '+err.message); }
   });
 

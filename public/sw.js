@@ -1,4 +1,4 @@
-const CACHE = 'termi-v14';
+const CACHE = 'termi-v15';
 const PRECACHE = ['/', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
@@ -16,6 +16,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   // Network-first for HTML/API, cache-first for static assets
   if (e.request.url.includes('/socket.io/')) return;
+  // Downloads (up to 2GB) go straight to the network — never into the cache.
+  if (new URL(e.request.url).pathname.startsWith('/download')) return;
+  if (e.request.method !== 'GET') return;
   e.respondWith(
     fetch(e.request).then(r => {
       if (r.ok) {

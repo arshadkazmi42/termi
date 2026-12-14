@@ -122,6 +122,7 @@ Environment variables (written to the install dir's `.env` by `deploy.sh`):
 |----------|---------|-------------|
 | `AUTH_TOKEN` | `changeme` | UI login token **and** the encryption key for stored secrets |
 | `PORT` | `3619` | Port to serve on |
+| `HOST` | *(all interfaces)* | Interface to listen on. Set `127.0.0.1` when termi sits behind Cloudflare Tunnel / a reverse proxy, otherwise `http://SERVER-IP:PORT` bypasses the gate |
 | `WORK_DIR` | `/root/workspace` | Directory the local agent runs in |
 | `DATA_DIR` | `./data` | Where the encrypted registry, uptime history, push subscriptions and watch list are stored |
 | `NOTIFY_IDLE_MS` | `5000` | Quiet time after activity before a watched session notifies |
