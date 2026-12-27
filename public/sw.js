@@ -1,4 +1,4 @@
-const CACHE = 'termi-v15';
+const CACHE = 'termi-v24';
 const PRECACHE = ['/', '/manifest.json'];
 
 self.addEventListener('install', (e) => {

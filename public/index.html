@@ -8,6 +8,42 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a0a0c">
 <link rel="manifest" href="/manifest.json">
+<script>
+  // Skin bootstrap — runs before first paint so the chosen look never flashes.
+  // Per-device display preferences only (like the accent theme):
+  //   termi_ui = classic | scifi      termi_fx = auto | full | lite
+  // Motion tiers (sci-fi skin):
+  //   full  every window/panel animation plus ambient loops (desktop default)
+  //   calm  the same one-shot open animations, no ambient loops and no filter
+  //         passes — what "auto" picks on touch devices to spare the battery
+  //   lite  no motion; also what "auto" picks for reduced-motion users
+  window.termiSkin=(function(){
+    var d=document.documentElement;
+    function get(k,ok,def){ try{ var v=localStorage.getItem(k); return ok.indexOf(v)>=0?v:def; }catch(_){ return def; } }
+    function mq(q){ try{ return window.matchMedia(q).matches; }catch(_){ return false; } }
+    function apply(){
+      var ui=get('termi_ui',['classic','scifi'],'classic'), fx=get('termi_fx',['auto','full','lite'],'auto');
+      var lite=fx==='lite'||(fx==='auto'&&mq('(prefers-reduced-motion: reduce)'));
+      var calm=!lite&&fx==='auto'&&mq('(pointer: coarse)');
+      d.classList.toggle('hx',ui==='scifi');
+      if(ui==='scifi'&&!document.getElementById('hxFont')){
+        var f=document.createElement('link'); f.id='hxFont'; f.rel='stylesheet';
+        f.href='https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap';
+        document.head.appendChild(f);
+      }
+      d.classList.toggle('fx-lite',lite);
+      d.classList.toggle('fx-calm',calm);
+      var m=document.querySelector('meta[name="theme-color"]');
+      if(m)m.setAttribute('content',ui==='scifi'?'#02060c':'#0a0a0c');
+      return {ui:ui,fx:fx,lite:lite,calm:calm};
+    }
+    var state=apply();
+    return {
+      get ui(){return state.ui;}, get fx(){return state.fx;}, get lite(){return state.lite;}, get calm(){return state.calm;},
+      set:function(k,v){ try{localStorage.setItem(k,v);}catch(_){} state=apply(); return state; }
+    };
+  })();
+</script>
 <title>termi</title>
 <script src="/socket.io/socket.io.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css">
@@ -37,6 +73,10 @@
     --red-dim:    rgba(240,116,106,0.08);
     --orange:     #febc2e;
     --orange-dim: rgba(254,188,46,0.08);
+    --ok:         #5fd08b;
+    --ok-glow:    rgba(95,208,139,0.5);
+    --grad:       linear-gradient(135deg, #6e72f0, #5a5ed6);
+    --on-accent:  #fff;
     --purple:     #c084fc;
     --cyan:       #22d3ee;
     --text:       #f4f5f7;
@@ -80,9 +120,9 @@
 
   .splash-icon {
     width: 80px; height: 80px; border-radius: 22px;
-    background: linear-gradient(135deg, #6e72f0, #5a5ed6);
+    background: var(--grad);
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--mono); font-weight: 700; font-size: 32px; color: #fff;
+    font-family: var(--mono); font-weight: 700; font-size: 32px; color: var(--on-accent);
     box-shadow: 0 0 60px var(--green-glow), 0 0 120px var(--green-dim);
     animation: sPulse 2s ease-in-out infinite;
   }
@@ -142,9 +182,9 @@
   .auth-head { display: flex; align-items: center; gap: 12px; }
   .auth-icon {
     width: 44px; height: 44px; border-radius: 12px;
-    background: linear-gradient(135deg, #6e72f0, #5a5ed6);
+    background: var(--grad);
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--mono); font-weight: 700; font-size: 18px; color: #fff;
+    font-family: var(--mono); font-weight: 700; font-size: 18px; color: var(--on-accent);
   }
   .auth-title { font-family: var(--mono); font-size: 20px; font-weight: 600; }
   .auth-desc { font-size: 13px; color: var(--text2); line-height: 1.5; }
@@ -158,8 +198,8 @@
   }
   .auth-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-dim); }
   .auth-btn {
-    background: linear-gradient(135deg, #6e72f0, #5a5ed6);
-    color: #fff; border: none; border-radius: var(--r-sm);
+    background: var(--grad);
+    color: var(--on-accent); border: none; border-radius: var(--r-sm);
     padding: 13px; font-family: var(--mono); font-size: 13px; font-weight: 700;
     cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px;
   }
@@ -189,9 +229,9 @@
   }
   .h-logo {
     width: 32px; height: 32px; border-radius: 9px;
-    background: linear-gradient(135deg, #6e72f0, #5a5ed6);
+    background: var(--grad);
     display: flex; align-items: center; justify-content: center;
-    font-family: var(--mono); font-weight: 700; font-size: 13px; color: #fff;
+    font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--on-accent);
     flex-shrink: 0; text-decoration: none;
   }
   .h-word {
@@ -296,7 +336,7 @@
     color: var(--dim); background: none; border: none; border-radius: 6px;
     cursor: pointer; transition: all 0.15s;
   }
-  .agent-btn.active { background: var(--green); color: #fff; font-weight: 700; }
+  .agent-btn.active { background: var(--green); color: var(--on-accent); font-weight: 700; }
   .agent-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
   /* ── Queue ──────────────────────────────────────── */
@@ -308,7 +348,7 @@
   }
   .queue-bar.on { display: flex; }
   .queue-n {
-    background: var(--green); color: #fff; border-radius: 4px;
+    background: var(--green); color: var(--on-accent); border-radius: 4px;
     padding: 0 6px; font-weight: 700; font-size: 10px;
   }
 
@@ -357,7 +397,7 @@
     opacity: 0; transition: opacity 0.15s;
   }
   .cmd-output:hover .copy-btn { opacity: 1; }
-  .cmd-output .copy-btn:active { background: var(--green); color: #fff; border-color: var(--green); }
+  .cmd-output .copy-btn:active { background: var(--green); color: var(--on-accent); border-color: var(--green); }
 
   .cmd-expand {
     padding: 0 14px 8px; font-family: var(--mono); font-size: 11px;
@@ -475,8 +515,8 @@
   .prompt-ta::placeholder { color: var(--dim); }
   .prompt-send {
     width: 38px; height: 38px; border-radius: 10px;
-    background: linear-gradient(135deg, #6e72f0, #5a5ed6);
-    border: none; color: #fff; font-size: 16px; font-weight: 700;
+    background: var(--grad);
+    border: none; color: var(--on-accent); font-size: 16px; font-weight: 700;
     cursor: pointer; display: flex; align-items: center; justify-content: center;
     flex-shrink: 0; transition: all 0.15s; font-family: var(--mono);
   }
@@ -487,7 +527,7 @@
     font-size: 16px; line-height: 1; font-family: var(--mono); cursor: pointer;
     display: flex; align-items: center; justify-content: center; transition: all 0.15s;
   }
-  .prompt-attach:active { background: var(--green); color: #fff; transform: scale(0.9); }
+  .prompt-attach:active { background: var(--green); color: var(--on-accent); transform: scale(0.9); }
 
   /* Pending attachments above the input bar */
   .attach-row {
@@ -630,7 +670,7 @@
     display: inline-flex; align-items: center; gap: 5px; transition: all 0.1s;
     text-decoration: none; flex-shrink: 0;
   }
-  .stv-back:active { background: var(--green); color: #fff; }
+  .stv-back:active { background: var(--green); color: var(--on-accent); }
   .stv-name {
     font-family: var(--mono); font-size: 13px; font-weight: 600; flex: 1;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
@@ -700,7 +740,7 @@
     font-weight: 600; border-radius: 8px; cursor: pointer; padding: 0 12px;
     transition: all 0.1s;
   }
-  .stv-input-send.primary { background: linear-gradient(135deg, #6e72f0, #5a5ed6); color: #fff; border-color: transparent; }
+  .stv-input-send.primary { background: var(--grad); color: var(--on-accent); border-color: transparent; }
   .stv-input-send:active { transform: scale(0.96); }
 
   /* Special-keys bar — always visible in the terminal view */
@@ -749,16 +789,16 @@
     color: var(--green); font-family: var(--mono); font-size: 16px; line-height: 1;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
   }
-  .stv-tab-add:active { background: var(--green); color: #fff; }
+  .stv-tab-add:active { background: var(--green); color: var(--on-accent); }
 
   /* Bottom sheet (new-tab picker) */
   /* Direct terminal overlay (full-fidelity PTY, no screen) */
-  #dterm { position: fixed; inset: 0; z-index: 60; background: #0a0a0c; display: flex; flex-direction: column; }
-  .dterm-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid #1b1b22; }
+  #dterm { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; }
+  .dterm-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--border); }
   .dterm-title { font-weight: 700; color: var(--green); }
-  .dterm-note { flex: 1; min-width: 0; font-size: 11px; color: #8a8a99; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dterm-btn { background: #16161c; color: #cfcfe0; border: 1px solid #2a2a33; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; }
-  .dterm-btn:active { background: var(--green); color: #fff; }
+  .dterm-note { flex: 1; min-width: 0; font-size: 11px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dterm-btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; }
+  .dterm-btn:active { background: var(--green); color: var(--on-accent); }
   .dterm-body { flex: 1; min-height: 0; padding: 4px 6px 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); overflow: hidden; }
   .dterm-body .xterm { height: 100%; }
 
@@ -798,9 +838,9 @@
     display: inline-flex; align-items: center; justify-content: center;
     padding: 0 10px; transition: all 0.1s; user-select: none;
   }
-  .stv-key:active { background: var(--green); color: #fff; transform: scale(0.94); }
+  .stv-key:active { background: var(--green); color: var(--on-accent); transform: scale(0.94); }
   .stv-key.kbd { color: var(--green); }
-  .stv-back.on { background: var(--green); color: #fff; border-color: var(--green); }
+  .stv-back.on { background: var(--green); color: var(--on-accent); border-color: var(--green); }
 
   /* History sheet — the session's scrollback as plain, selectable text */
   .sheet-tall { max-height: 88vh; height: 88vh; }
@@ -812,7 +852,7 @@
     padding: 5px 9px; cursor: pointer; flex-shrink: 0;
   }
   .hist-btn.on { color: var(--green); border-color: var(--green); }
-  .hist-btn:active { background: var(--green); color: #fff; }
+  .hist-btn:active { background: var(--green); color: var(--on-accent); }
   .hist-body {
     flex: 1; min-height: 0; overflow: auto; background: var(--bg);
     border: 1px solid var(--border); border-radius: 8px;
@@ -863,7 +903,7 @@
     box-shadow: 0 4px 16px rgba(0,0,0,0.4);
   }
   #app.term-fs .term-fs-exit { display: inline-flex; }
-  .term-fs-exit:active { opacity: 1; background: var(--green); color: #fff; }
+  .term-fs-exit:active { opacity: 1; background: var(--green); color: var(--on-accent); }
 
   /* ── Scroll-to-bottom FAB ────────────────────────── */
   .scroll-fab {
@@ -876,7 +916,7 @@
     font-family: var(--mono);
   }
   .scroll-fab.visible { display: flex; animation: fabIn 0.2s ease; }
-  .scroll-fab:active { transform: scale(0.9); background: var(--green); color: #fff; }
+  .scroll-fab:active { transform: scale(0.9); background: var(--green); color: var(--on-accent); }
   @keyframes fabIn { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
 
   /* ── Servers dashboard (ireel-style) ────────────── */
@@ -942,7 +982,7 @@
   .an-head { display: flex; align-items: center; gap: 9px; }
   .an-name { font-weight: 700; font-size: 0.95rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .an-up { font-family: var(--mono); font-size: 0.72rem; color: var(--text2); flex-shrink: 0; }
-  .an-up b { color: #5fd08b; }
+  .an-up b { color: var(--ok); }
   .an-metric { display: flex; flex-direction: column; gap: 5px; }
   .an-metric-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.72rem; color: var(--text2); }
   .an-metric-top .v { color: var(--text); font-weight: 600; }
@@ -957,11 +997,11 @@
   .an-inc { display: flex; align-items: center; gap: 11px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
   .an-inc:last-child { border-bottom: none; }
   .an-inc .an-inc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-  .an-inc.up .an-inc-dot { background: #5fd08b; }
+  .an-inc.up .an-inc-dot { background: var(--ok); }
   .an-inc.down .an-inc-dot { background: var(--red); }
   .an-inc-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .an-inc-state { font-family: var(--mono); font-size: 0.72rem; }
-  .an-inc.up .an-inc-state { color: #5fd08b; }
+  .an-inc.up .an-inc-state { color: var(--ok); }
   .an-inc.down .an-inc-state { color: var(--red); }
   .an-inc-time { font-family: var(--mono); font-size: 0.68rem; color: var(--dim); flex-shrink: 0; }
   .dash-sec {
@@ -1025,7 +1065,7 @@
     .dash-add:hover, .dash-add-top:hover { color: var(--green); border-color: var(--green); }
   }
   .srv-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--dim); }
-  .srv-dot.on  { background: #5fd08b; box-shadow: 0 0 8px rgba(95,208,139,0.5); }
+  .srv-dot.on  { background: var(--ok); box-shadow: 0 0 8px var(--ok-glow); }
   .srv-dot.off { background: var(--red); }
   .srv-dot.unk { background: var(--dim); animation: srvPulse 1.4s ease-in-out infinite; }
   @keyframes srvPulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
@@ -1049,7 +1089,7 @@
     color: var(--text2); text-decoration: none; transition: all 0.12s;
   }
   .srv-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-  .srv-chip.live::before { background: #5fd08b; }
+  .srv-chip.live::before { background: var(--ok); }
   .srv-chip.idle::before { background: var(--orange); }
   @media (hover: hover) {
     .srv-chip:hover { color: var(--text); border-color: var(--border-hi); background: var(--surface2); }
@@ -1114,7 +1154,7 @@
     background: var(--surface2); color: var(--text); cursor: pointer;
     font-family: var(--sans); font-size: 0.9rem; font-weight: 600;
   }
-  .sf-btn.primary { background: linear-gradient(135deg, #6e72f0, #5a5ed6); color: #fff; border: none; }
+  .sf-btn.primary { background: var(--grad); color: var(--on-accent); border: none; }
   .sf-btn:active { transform: scale(0.98); }
   @media (max-width: 520px) {
     .sf-grid { grid-template-columns: 1fr 1fr; }
@@ -1198,15 +1238,1104 @@
     .prompt-bar { padding: 12px 18px; }
     .cmd-output .copy-btn { opacity: 0.5; }
   }
+  /* ── Skin + effects switches (header menu, both skins) ── */
+  .skin-seg { display: flex; gap: 4px; padding: 4px 14px 8px; }
+  .skin-btn {
+    flex: 1; min-height: 30px; padding: 6px 8px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text2); font-family: var(--mono); font-size: 10px; font-weight: 600;
+  }
+  .skin-btn.active { color: var(--green); border-color: var(--green); background: var(--green-dim); }
+  .hx-only, .hx-reactor, .hx-gauge, .hx-spk { display: none; }
+  .an-metrics { display: contents; }
+  html.hx .hx-only { display: block; }
+  html.hx .classic-only { display: none; }
+
+  /* ══════════════════ SCI-FI SKIN (opt-in: html.hx) ══════════════════
+     A re-skin, not a second UI: every rule is scoped to html.hx and only
+     restyles existing hooks, so the classic look is untouched when it is off.
+
+     Colour keeps its meaning:  cyan = interface / active   green = online
+                                amber = idle / caution      red = offline / destructive
+
+     Phone PWA and desktop share the skin. Nothing here animates or blurs
+     behind the terminal while it is in use, and no tap target shrinks.
+     Motion comes in tiers — see the bootstrap in <head> (fx-calm / fx-lite). */
+  html.hx {
+    color-scheme: dark;
+    --bg: #02060c; --bg2: #030a12;
+    --surface: #051019; --surface2: #071624; --surface3: #0b2033;
+    --hx-rgb: 82 217 255; --hx-hi: 158 234 255;
+    --border: rgb(var(--hx-rgb) / 0.17); --border-hi: rgb(var(--hx-rgb) / 0.42);
+    --green: rgb(var(--hx-rgb)); --green-dim: rgb(var(--hx-rgb) / 0.08);
+    --green-mid: rgb(var(--hx-rgb) / 0.16); --green-glow: rgb(var(--hx-rgb) / 0.45);
+    --blue: #7db4ff; --blue-dim: rgba(125,180,255,0.08);
+    --red: #ff5f6d; --red-dim: rgba(255,95,109,0.1);
+    --orange: #ffb547; --orange-dim: rgba(255,181,71,0.1);
+    --purple: #b99cff; --cyan: rgb(var(--hx-hi));
+    --ok: #3cf2a3; --ok-glow: rgba(60,242,163,0.55);
+    --grad: linear-gradient(135deg, rgb(var(--hx-rgb)), rgb(var(--hx-rgb) / 0.72));
+    --on-accent: #02060c;
+    --text: #dff6ff; --text2: #93b8cb; --dim: #5e8296;
+    --display: 'Chakra Petch', var(--mono);
+    --r: 0px; --r-sm: 0px; --r-lg: 0px;
+    --hx-c: 9px;   /* corner cut: panels   */
+    --hx-cs: 5px;  /* corner cut: controls */
+    --hx-cut: polygon(var(--hx-c) 0, 100% 0, 100% calc(100% - var(--hx-c)), calc(100% - var(--hx-c)) 100%, 0 100%, 0 var(--hx-c));
+    --hx-cut-s: polygon(var(--hx-cs) 0, 100% 0, 100% calc(100% - var(--hx-cs)), calc(100% - var(--hx-cs)) 100%, 0 100%, 0 var(--hx-cs));
+    /* 1px hairline along a cut corner (clip-path alone would leave it bare) */
+    --hx-edge: calc(var(--hx-c) * 0.7071 + 1px);
+    --hx-diag:
+      linear-gradient(135deg, var(--border-hi) 0, var(--border-hi) var(--hx-edge), transparent var(--hx-edge)),
+      linear-gradient(315deg, var(--border-hi) 0, var(--border-hi) var(--hx-edge), transparent var(--hx-edge));
+  }
+
+  /* canvas: deep navy with a faint HUD grid (static — no cost while scrolling) */
+  html.hx body { background: transparent; }
+  html.hx body::before {
+    background:
+      radial-gradient(720px 360px at 50% -110px, rgb(var(--hx-rgb) / 0.10), transparent 70%),
+      linear-gradient(rgb(var(--hx-rgb) / 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
+      linear-gradient(90deg, rgb(var(--hx-rgb) / 0.035) 1px, transparent 1px) 0 0 / 28px 100%;
+  }
+  html.hx ::selection { background: rgb(var(--hx-rgb) / 0.28); color: #fff; }
+  html.hx * { scrollbar-color: var(--border-hi) transparent; }
+
+  /* square everything, then give the genuinely round bits their shape back */
+  html.hx *, html.hx *::before, html.hx *::after { border-radius: 0 !important; }
+  html.hx .h-dot, html.hx .srv-dot, html.hx .an-inc-dot, html.hx .typing-dots span,
+  html.hx .particle, html.hx .srv-chip::before, html.hx .h-busy { border-radius: 50% !important; }
+  html.hx :focus-visible { outline: 1px solid var(--green); outline-offset: -2px; }
+
+  /* ── reactor glyph (replaces the t_ tile) ── */
+  html.hx .logo-t { display: none; }
+  html.hx .hx-reactor { display: block; width: 100%; height: 100%; color: var(--green); overflow: visible; }
+  .hx-reactor circle, .hx-reactor rect { fill: none; stroke: currentColor; }
+  .hx-reactor .hx-rt { stroke-width: 3; stroke-dasharray: 1.5 6.53; opacity: 0.55; }
+  .hx-reactor .hx-seg { stroke-width: 5; stroke-dasharray: 62 17.6; }
+  .hx-reactor .hx-dot { stroke-width: 4; stroke-dasharray: 4 11.18; opacity: 0.8; }
+  .hx-reactor .hx-rc { fill: currentColor; stroke: none; filter: drop-shadow(0 0 3px currentColor); }
+  .hx-reactor .hx-ra, .hx-reactor .hx-rb { transform-box: view-box; transform-origin: 50% 50%; }
+  @keyframes hxSpin { to { transform: rotate(360deg); } }
+  @keyframes hxCore { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @keyframes hxBlink { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes hxIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes hxLock { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  html.hx .h-logo, html.hx .splash-icon, html.hx .auth-icon { background: none; box-shadow: none; animation: none; }
+  html.hx .h-logo { width: 34px; height: 34px; }
+  /* loading is the one place the reactor always turns */
+  html.hx .splash-icon .hx-ra { animation: hxSpin 3.2s linear infinite; }
+  html.hx .splash-icon .hx-rb { animation: hxSpin 1.8s linear infinite reverse; }
+  /* state: working → fast spin (replaces the spinner), link down → red and still */
+  html.hx .header:has(.h-busy.on) .hx-ra { animation: hxSpin 2.6s linear infinite !important; }
+  html.hx .header:has(.h-busy.on) .hx-rb { animation: hxSpin 1.5s linear infinite reverse !important; }
+  html.hx .header:has(.h-dot.err) .hx-reactor { color: var(--red); }
+  html.hx .header:has(.h-dot.err) .hx-reactor * { animation: none !important; }
+  @supports selector(:has(a)) { html.hx .h-busy.on { display: none; } }
+
+  /* ── splash / auth / toast / banner ── */
+  html.hx .splash-label { letter-spacing: 0.5em; color: var(--green); text-shadow: 0 0 12px var(--green-glow); padding-left: 0.5em; }
+  html.hx .splash-bar { height: 2px; width: 150px; }
+  html.hx .splash-bar-fill { box-shadow: 0 0 8px var(--green); }
+  html.hx #toast, html.hx #pasteFallback {
+    background: var(--surface2); border-color: var(--border-hi); box-shadow: none;
+    clip-path: var(--hx-cut-s);
+  }
+  html.hx #toast { text-transform: uppercase; letter-spacing: 0.14em; font-size: 10.5px; font-weight: 600; }
+  html.hx #reconnectBanner { color: var(--on-accent); text-transform: uppercase; letter-spacing: 0.16em; font-size: 10px; }
+  html.hx #auth {
+    background:
+      radial-gradient(720px 360px at 50% -110px, rgb(var(--hx-rgb) / 0.10), transparent 70%),
+      linear-gradient(rgb(var(--hx-rgb) / 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
+      linear-gradient(90deg, rgb(var(--hx-rgb) / 0.035) 1px, transparent 1px) 0 0 / 28px 100%,
+      var(--bg);
+  }
+  html.hx .auth-card { box-shadow: none; padding: 30px 26px; }
+  html.hx .auth-title { text-transform: uppercase; letter-spacing: 0.3em; font-size: 16px; color: var(--text); text-shadow: 0 0 14px var(--green-glow); }
+  html.hx .auth-desc { font-family: var(--mono); font-size: 11.5px; color: var(--text2); }
+  html.hx .auth-btn { text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; }
+
+  /* ── header ── */
+  html.hx .header {
+    background: linear-gradient(180deg, rgb(var(--hx-rgb) / 0.08), rgb(var(--hx-rgb) / 0.01)), var(--bg2);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  html.hx .header::after {
+    content: ''; position: absolute; left: clamp(14px, 4vw, 42px); bottom: -1px;
+    width: 72px; height: 1px; background: var(--green); box-shadow: 0 0 8px var(--green);
+    pointer-events: none;
+  }
+  html.hx .h-word {
+    font-family: var(--mono); font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.3em; text-shadow: 0 0 12px var(--green-glow);
+  }
+  html.hx .h-srv { text-transform: uppercase; letter-spacing: 0.1em; font-size: 11px; color: var(--green); }
+  html.hx .tab { text-transform: uppercase; letter-spacing: 0.18em; font-size: 10px; font-weight: 600; }
+  html.hx .tab.active { text-shadow: 0 0 10px var(--green-glow); border-color: var(--border-hi); }
+  html.hx .h-status {
+    background: rgb(var(--hx-rgb) / 0.05); padding: 6px 11px 6px 9px;
+    text-transform: uppercase; letter-spacing: 0.16em; font-size: 9.5px; font-weight: 600;
+  }
+  html.hx .h-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok-glow); }
+  html.hx .h-dot.err { box-shadow: 0 0 8px var(--red); }
+  html.hx .h-latency { letter-spacing: 0.06em; }
+  html.hx .h-btn { background: rgb(var(--hx-rgb) / 0.05); }
+  html.hx .h-drop { background: var(--surface); box-shadow: 0 0 0 1px rgba(2,6,12,0.9), 0 14px 34px rgba(0,0,0,0.6); min-width: 190px; }
+  html.hx .h-drop-item { text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; }
+  @media (hover: hover) { html.hx button.h-drop-item:hover { background: var(--green-dim); color: var(--green); } }
+
+  /* ── cut-corner controls ── */
+  html.hx :is(.h-btn, .h-status, .tab, .dash-add-top, .srv-open, .srv-icon, .scr-refresh, .scr-count,
+    .stv-back, .stv-key, .stv-input-send, .stv-tab, .stv-tab-add, .q-btn, .wg-btn, .sf-btn, .sf-seg-btn,
+    .hist-btn, .dterm-btn, .auth-btn, .prompt-send, .prompt-attach, .skin-btn, .scroll-fab, .term-fs-exit,
+    .srv-badge, .scr-badge, .attach-chip, .scr-empty-hint, .scr-pane-close) { clip-path: var(--hx-cut-s); }
+  html.hx :is(.dash-add-top, .srv-open, .sf-btn, .sf-seg-btn, .skin-btn) {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.14em;
+  }
+  html.hx :is(.dash-add-top, .srv-open, .srv-icon, .stv-back, .stv-key, .stv-input-send, .q-btn, .hist-btn, .stv-tab, .stv-tab-add) {
+    background-color: rgb(var(--hx-rgb) / 0.05);
+  }
+  html.hx .stv-input-send.primary, html.hx .sf-btn.primary { background: var(--grad); text-transform: uppercase; letter-spacing: 0.14em; }
+  html.hx .stv-back, html.hx .stv-input-send, html.hx .hist-btn { text-transform: uppercase; letter-spacing: 0.1em; font-size: 10.5px; }
+  html.hx .srv-badge, html.hx .scr-badge { font-family: var(--mono); letter-spacing: 0.14em; padding: 3px 8px; }
+  html.hx .sb-local { background: rgb(var(--hx-rgb) / 0.08); }
+  html.hx .srv-chip { background: rgb(var(--hx-rgb) / 0.04); }
+  html.hx .srv-chip.live::before { box-shadow: 0 0 6px var(--ok-glow); }
+
+  /* ── cut-corner panels: hairline follows the cut, faint sheen from the top ── */
+  html.hx :is(.srv-card, .stat, .an-card, .srv-form, .dash-summary, .dash-list, .dash-empty, .auth-card,
+    .welcome-badge, .cmd-block, .thinking-block, .err-block, .skel-card, .sheet-row) {
+    clip-path: var(--hx-cut);
+    background-image: var(--hx-diag),
+      radial-gradient(220px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--hx-rgb) / 0.13), transparent 70%),
+      linear-gradient(180deg, rgb(var(--hx-rgb) / 0.055), transparent 64px);
+  }
+  html.hx #screenSessionList .skel-card, html.hx .dash-list .dash-empty { clip-path: none; background-image: none; }
+  /* module marker: a lit tick on the leading edge */
+  html.hx :is(.srv-card, .an-card, .stat) { position: relative; }
+  html.hx :is(.srv-card, .an-card, .stat)::before {
+    content: ''; position: absolute; left: -1px; top: calc(var(--hx-c) + 5px); width: 2px; height: 16px;
+    background: var(--green); box-shadow: 0 0 8px var(--green); pointer-events: none;
+  }
+  html.hx .an-card.down::before, html.hx .stat.alert::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  /* ── dashboard typography ── */
+  html.hx .dash-title {
+    font-size: clamp(1.05rem, 2.3vw, 1.45rem); font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.14em; text-shadow: 0 0 18px var(--green-glow);
+    position: relative; padding-bottom: 10px; margin-bottom: 10px;
+    overflow-wrap: anywhere;
+  }
+  html.hx .dash-title::before { content: '// '; color: var(--green); }
+  html.hx .dash-title::after {
+    content: ''; position: absolute; left: 0; bottom: 0; width: 56px; height: 1px;
+    background: var(--green); box-shadow: 0 0 8px var(--green); transform-origin: 0 50%;
+  }
+  html.hx .dash-sub { font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--dim); }
+  html.hx .dash-sec h2, html.hx .an-h2, html.hx .sf-title, html.hx .sheet-title {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.24em; color: var(--green);
+  }
+  html.hx .dash-sec h2::before, html.hx .an-h2::before {
+    content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 9px;
+    background: var(--green); box-shadow: 0 0 6px var(--green); vertical-align: 1px;
+  }
+  html.hx .scr-count { background: rgb(var(--hx-rgb) / 0.12); color: var(--green); letter-spacing: 0; }
+  html.hx .dash-summary { font-family: var(--mono); font-size: 11.5px; }
+  html.hx .dash-summary .dash-summary-go { text-transform: uppercase; letter-spacing: 0.16em; font-size: 10px; }
+  html.hx .stat-n { font-variant-numeric: tabular-nums; text-shadow: 0 0 14px var(--green-glow); }
+  html.hx .stat.alert .stat-n { text-shadow: 0 0 14px rgba(255,95,109,0.55); }
+  html.hx .stat-l, html.hx .sf-field, html.hx .auth-label { letter-spacing: 0.2em; }
+  html.hx .srv-name, html.hx .an-name { font-family: var(--mono); font-size: 0.86rem; letter-spacing: 0.02em; }
+  html.hx .an-bar { height: 4px; background: rgb(var(--hx-rgb) / 0.1); }
+  html.hx .an-bar span { box-shadow: 0 0 6px currentColor; color: var(--green); }
+  html.hx .an-bar span.warn { color: var(--orange); }
+  html.hx .an-bar span.crit { color: var(--red); }
+  html.hx .an-inc, html.hx .scr-card { font-family: var(--mono); }
+  html.hx .scr-card { position: relative; }
+  html.hx .scr-card:active { background: var(--green-dim); }
+  html.hx .dash-add { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.16em; }
+
+  /* ── fields ── */
+  html.hx :is(.auth-input, .dash-search, .search-input, .stv-input-field, .sf-field input, .sf-field select, .sf-keytext, .sf-keypass) {
+    background: rgba(1,8,15,0.85);
+  }
+  html.hx :is(.auth-input, .dash-search, .search-input, .stv-input-field, .sf-field input, .sf-field select, .sf-keytext, .sf-keypass):focus,
+  html.hx .prompt-wrap:focus-within {
+    border-color: var(--green); box-shadow: inset 0 0 0 1px rgb(var(--hx-rgb) / 0.25), inset 0 0 14px rgb(var(--hx-rgb) / 0.08);
+  }
+  html.hx .prompt-wrap { background: rgba(1,8,15,0.85); }
+
+  /* ── terminal view: chrome only — the terminal itself stays a clean opaque slab ── */
+  html.hx :is(.stv-header, .stv-inputbar, .stv-keybar, .stv-tabbar, .quickbar, .prompt-bar, .attach-row, .search-bar) { background: var(--bg2); }
+  html.hx .chat-toolbar { background: var(--bg2); }
+  html.hx .stv-status, html.hx .scr-pane-st { text-transform: uppercase; letter-spacing: 0.18em; }
+  html.hx .stv-status.live, html.hx .scr-pane-st.live { color: var(--ok); text-shadow: 0 0 8px var(--ok-glow); }
+  html.hx .scr-badge.live { background: rgba(60,242,163,0.1); color: var(--ok); }
+  html.hx .srv-dot.idle-dot { box-shadow: 0 0 6px rgba(255,181,71,0.5); }
+  html.hx .scr-pane { position: relative; }
+  html.hx .scr-pane.focused { border-color: var(--border-hi); }
+  html.hx .stv-tab.active { box-shadow: inset 0 -2px 0 var(--green); background: rgb(var(--hx-rgb) / 0.1); }
+  html.hx .stv-tab-srv { text-transform: uppercase; letter-spacing: 0.1em; }
+  html.hx .term-fs-exit { background: var(--surface2); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; opacity: 0.8; }
+  html.hx .scroll-fab { box-shadow: none; }
+  html.hx .dterm-title { text-transform: uppercase; letter-spacing: 0.2em; font-size: 12px; text-shadow: 0 0 10px var(--green-glow); }
+  html.hx .dterm-head { background: var(--bg2); }
+
+  /* ── sheets ── */
+  html.hx .sheet { border-color: var(--border-hi); box-shadow: 0 -1px 0 var(--green), 0 -10px 30px rgb(var(--hx-rgb) / 0.08); }
+  html.hx .sheet-grip { background: var(--green); opacity: 0.6; height: 2px; }
+  html.hx .sheet-srv { text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; }
+
+  /* ── chat ── */
+  html.hx .cmd-input { background-color: rgb(var(--hx-rgb) / 0.05); }
+  html.hx .cmd-prompt, html.hx .prompt-chevron { text-shadow: 0 0 8px var(--green-glow); }
+  html.hx .agent-btn, html.hx .q-btn, html.hx .wg-btn { text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; }
+  html.hx .queue-bar { border-bottom-color: var(--border); text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; }
+  html.hx .welcome-top { text-transform: uppercase; letter-spacing: 0.2em; font-size: 11px; text-shadow: 0 0 10px var(--green-glow); }
+  html.hx .welcome-sub { font-family: var(--mono); font-size: 11.5px; }
+  html.hx .sys-line { text-transform: uppercase; letter-spacing: 0.14em; font-size: 9.5px; }
+  html.hx .err-block { border-color: rgba(255,95,109,0.35); }
+  html.hx .thinking-block::before { background: linear-gradient(90deg, transparent, var(--green), transparent); background-size: 300% 100%; }
+
+  /* ── desktop: pointer hover + room for brackets round each terminal pane ── */
+  @media (hover: hover) {
+    html.hx .srv-card:hover, html.hx .dash-summary:hover { border-color: var(--border-hi); box-shadow: inset 0 0 26px rgb(var(--hx-rgb) / 0.09); }
+    html.hx .scr-card:hover { background: rgb(var(--hx-rgb) / 0.06); box-shadow: inset 2px 0 0 var(--green); }
+    html.hx :is(.dash-add-top, .srv-open, .srv-icon, .stv-back, .stv-key, .stv-input-send, .q-btn, .hist-btn, .h-btn, .stv-tab-add, .wg-btn, .skin-btn):hover {
+      color: var(--green); border-color: var(--border-hi); background-color: rgb(var(--hx-rgb) / 0.12);
+    }
+    html.hx .srv-icon.del:hover { color: var(--red); border-color: rgba(255,95,109,0.5); background-color: rgba(255,95,109,0.1); }
+    html.hx .stv-input-send.primary:hover, html.hx .sf-btn.primary:hover { color: var(--on-accent); filter: brightness(1.12); }
+    html.hx .srv-chip:hover { color: var(--green); border-color: var(--border-hi); background: rgb(var(--hx-rgb) / 0.1); }
+    html.hx .tab:hover { color: var(--green); }
+  }
+  @media (min-width: 700px) {
+    html.hx #screenTermContainer { padding: 5px; gap: 5px; }
+    html.hx .scr-pane::after {
+      content: ''; position: absolute; inset: 0; z-index: 6; pointer-events: none;
+      --b: rgb(var(--hx-rgb) / 0.35); --s: 14px; --w: 1.5px;
+      background:
+        linear-gradient(var(--b), var(--b)) 0 0 / var(--s) var(--w) no-repeat,
+        linear-gradient(var(--b), var(--b)) 0 0 / var(--w) var(--s) no-repeat,
+        linear-gradient(var(--b), var(--b)) 100% 0 / var(--s) var(--w) no-repeat,
+        linear-gradient(var(--b), var(--b)) 100% 0 / var(--w) var(--s) no-repeat,
+        linear-gradient(var(--b), var(--b)) 0 100% / var(--s) var(--w) no-repeat,
+        linear-gradient(var(--b), var(--b)) 0 100% / var(--w) var(--s) no-repeat,
+        linear-gradient(var(--b), var(--b)) 100% 100% / var(--s) var(--w) no-repeat,
+        linear-gradient(var(--b), var(--b)) 100% 100% / var(--w) var(--s) no-repeat;
+    }
+    html.hx .scr-pane.focused::after { --b: var(--green); filter: drop-shadow(0 0 3px var(--green-glow)); }
+    html.hx #app.term-fs .scr-pane::after { display: none; }
+  }
+
+  /* ── phone: the wider tracking must not crowd the header ── */
+  @media (max-width: 600px) {
+    html.hx .h-word { letter-spacing: 0.2em; font-size: 11px; }
+    html.hx .h-status { letter-spacing: 0.08em; max-width: 112px; padding: 6px 9px 6px 8px; }
+    html.hx .header:has(.h-ctx:not([hidden])) .h-word { display: none; }
+    html.hx .h-srv { max-width: 96px; }
+    html.hx .dash-title { letter-spacing: 0.1em; }
+    html.hx .stv-back { letter-spacing: 0.04em; padding: 5px 8px; }
+    html.hx .stv-status { letter-spacing: 0.06em; }
+  }
+
+  /* ══════════════ COMMAND DECK (sci-fi skin: navigation + flow) ══════════════
+     The skin is also a different way round the app:
+       dock   one persistent nav — Fleet · Sessions · JUMP · Agent · Stats.
+              Thumb-reach bar on phones, side rail on desktop. A reticle slides
+              to the destination and a spark runs the conduit ahead of it.
+       JUMP   the reactor core opens every session on every server: one tap
+              from anywhere to any terminal.
+       rail   terminal tabs are numbered channel cartridges; an energy cell
+              glides between them and the terminal wipes in from that side.
+     Classic never renders any of this. */
+  .hx-dock, .hx-rail-layer, .hx-acts-btn { display: none; }
+  .stv-acts { display: contents; }   /* only the sci-fi phone layout turns this into a menu */
+  .hx-spark, .hx-wipe { position: fixed; z-index: 190; pointer-events: none; }
+  .hx-spark { width: 46px; height: 2px; margin: -1px 0 0 -23px; background: linear-gradient(90deg, transparent, var(--cyan), transparent); box-shadow: 0 0 10px var(--green); }
+  .hx-spark.v { width: 2px; height: 46px; margin: -23px 0 0 -1px; background: linear-gradient(180deg, transparent, var(--cyan), transparent); }
+  .hx-wipe { width: 2px; background: var(--cyan); box-shadow: 0 0 16px 3px rgb(var(--hx-rgb) / 0.8); }
+
+  html.hx .hx-dock {
+    display: flex; position: relative; z-index: 20; flex-shrink: 0; isolation: isolate;
+    align-items: stretch; justify-content: space-around; gap: 2px;
+    margin-top: -12px; padding: 15px 6px calc(5px + var(--safe-b));
+  }
+  /* deck plate with a raised bay for the core; ::before is its lit edge */
+  html.hx .hx-dock::before, html.hx .hx-dock::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    clip-path: polygon(0 12px, calc(50% - 58px) 12px, calc(50% - 44px) 0, calc(50% + 44px) 0, calc(50% + 58px) 12px, 100% 12px, 100% 100%, 0 100%);
+  }
+  html.hx .hx-dock::before { background: var(--border-hi); }
+  html.hx .hx-dock::after { top: 1px; background: linear-gradient(180deg, #071a2c, var(--bg2) 55%); }
+  html.hx .hx-dock-i {
+    position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 104px; min-height: 50px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    padding: 4px 2px; background: none; border: 0; cursor: pointer; text-decoration: none;
+    color: var(--dim); font-family: var(--mono); font-size: 9.5px; font-weight: 600;
+    letter-spacing: 0.16em; text-transform: uppercase; transition: color 0.2s;
+    -webkit-user-select: none; user-select: none;
+  }
+  html.hx .hx-dock-i > svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
+  html.hx .hx-dock-i.active { color: var(--green); text-shadow: 0 0 10px var(--green-glow); }
+  html.hx .hx-dock-i.active > svg { filter: drop-shadow(0 0 4px var(--green)); }
+  html.hx .hx-dock-i:active { color: var(--text); }
+  /* the core: a hex reactor standing proud of the deck */
+  html.hx .hx-dock-core { flex: 0 0 78px; margin-top: -13px; gap: 3px; color: var(--green); }
+  html.hx .hx-core-hex {
+    position: relative; width: 50px; height: 46px; display: grid; place-items: center;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+    background: var(--green); transition: transform 0.15s;
+  }
+  html.hx .hx-core-hex::before {
+    content: ''; position: absolute; inset: 1.5px;
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+    background: radial-gradient(circle at 50% 35%, #0f3d5e, #041220 75%);
+  }
+  html.hx .hx-core-hex .hx-reactor { position: relative; width: 30px; height: 30px; }
+  html.hx .hx-dock-core:active .hx-core-hex { transform: scale(0.9); }
+  /* reticle: brackets + a lit bar that slide to the active destination */
+  html.hx .hx-dock-sel {
+    position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
+    width: var(--w, 0px); height: var(--h, 0px); transform: translate(var(--x, 0px), var(--y, 0px));
+    transition: transform 0.42s cubic-bezier(0.2,0.9,0.25,1.12), width 0.3s, height 0.3s, opacity 0.2s;
+  }
+  html.hx .hx-dock-sel.on { opacity: 1; }
+  html.hx .hx-dock-sel.no-anim, html.hx.fx-lite .hx-dock-sel { transition: none; }
+  html.hx .hx-dock-sel::before {
+    content: ''; position: absolute; inset: 1px 5px; --b: var(--green); --s: 9px; --w2: 1.5px;
+    background:
+      linear-gradient(var(--b), var(--b)) 0 0 / var(--s) var(--w2) no-repeat,
+      linear-gradient(var(--b), var(--b)) 0 0 / var(--w2) var(--s) no-repeat,
+      linear-gradient(var(--b), var(--b)) 100% 0 / var(--s) var(--w2) no-repeat,
+      linear-gradient(var(--b), var(--b)) 100% 0 / var(--w2) var(--s) no-repeat,
+      linear-gradient(var(--b), var(--b)) 0 100% / var(--s) var(--w2) no-repeat,
+      linear-gradient(var(--b), var(--b)) 0 100% / var(--w2) var(--s) no-repeat,
+      linear-gradient(var(--b), var(--b)) 100% 100% / var(--s) var(--w2) no-repeat,
+      linear-gradient(var(--b), var(--b)) 100% 100% / var(--w2) var(--s) no-repeat;
+  }
+  html.hx .hx-dock-sel > i {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(var(--green), var(--green)) 50% 0 / 46% 2px no-repeat,
+      radial-gradient(60% 75% at 50% 0%, rgb(var(--hx-rgb) / 0.26), transparent 72%);
+  }
+  html.hx .hx-dock-sel.warp > i { animation: hxWarp 0.42s ease-out; }
+  @keyframes hxWarp { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.9, 1.15); opacity: 0.85; } 100% { transform: scale(1); opacity: 1; } }
+
+  @media (max-width: 899px) {
+    html.hx #app[data-hx-view="term"] .hx-dock { display: none; }
+    html.hx .view:not(#view-term) { --safe-b: 0px; }   /* the dock owns the home-indicator inset */
+    html.hx .scroll-fab { bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
+    html.hx #toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  }
+  /* soft keyboard up → the dock steps aside */
+  @media (max-width: 899px) and (pointer: coarse) {
+    html.hx body:has(input:focus, textarea:focus, select:focus) .hx-dock { display: none; }
+  }
+  /* header: the dock carries navigation, so the bar is just identity + link state */
+  html.hx .h-tabs, html.hx .h-crumb { display: none; }
+  html.hx .h-srv { display: block; max-width: min(46vw, 320px); font-size: 12.5px; line-height: 1.15; color: var(--text); text-shadow: 0 0 12px var(--green-glow); }
+  html.hx .h-srv::before { content: 'NODE'; display: block; margin-bottom: 3px; font-size: 8px; letter-spacing: 0.34em; color: var(--dim); text-shadow: none; }
+  html.hx .dash-add-top[href="#/analytics"] { display: none; }   /* Stats lives in the dock */
+
+  /* sessions: numbered channel modules; live ones show signal */
+  html.hx #screenSessionList { counter-reset: hxch; }
+  html.hx .scr-card { counter-increment: hxch; padding: 16px 16px 16px 14px; }
+  html.hx .scr-card::before {
+    content: counter(hxch, decimal-leading-zero); flex-shrink: 0; width: 22px;
+    font: 700 11px/1 var(--mono); letter-spacing: 0.06em; color: var(--dim); transition: color 0.15s;
+  }
+  html.hx .scr-card:active::before { color: var(--green); }
+  html.hx .scr-name { font-size: 14px; }
+  html.hx .scr-badge.live::before {
+    content: ''; width: 9px; height: 8px; margin-right: 2px;
+    background:
+      linear-gradient(currentColor, currentColor) 0 100% / 2px 40% no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 100% / 2px 100% no-repeat,
+      linear-gradient(currentColor, currentColor) 100% 100% / 2px 65% no-repeat;
+  }
+  @keyframes hxEq {
+    0%, 100% { background-size: 2px 40%, 2px 100%, 2px 65%; }
+    33% { background-size: 2px 95%, 2px 45%, 2px 100%; }
+    66% { background-size: 2px 60%, 2px 80%, 2px 30%; }
+  }
+  html.hx:not(.fx-lite):not(.fx-calm) .scr-badge.live::before { animation: hxEq 1.1s ease-in-out infinite; }
+  @media (hover: hover) { html.hx .scr-card:hover::before { color: var(--green); } }
+
+  /* terminal tab rail: channel cartridges + a gliding energy cell */
+  html.hx .stv-tabbar { position: relative; gap: 8px; padding: 7px 8px calc(7px + var(--safe-b)); counter-reset: hxtab; border-top-color: var(--border-hi); }
+  html.hx .hx-rail-layer {
+    display: block; position: absolute; z-index: 0; overflow: hidden; pointer-events: none;
+    left: var(--l, 0px); top: var(--t, 0px); width: var(--lw, 0px); height: var(--lh, 0px);
+  }
+  html.hx .hx-rail-sel {
+    position: absolute; left: 0; top: 0; height: 100%; opacity: 0;
+    width: var(--w, 0px); transform: translateX(var(--x, 0px));
+    transition: transform 0.38s cubic-bezier(0.2,0.9,0.25,1.12), width 0.28s, opacity 0.2s;
+    clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+    background: linear-gradient(180deg, rgb(var(--hx-rgb) / 0.36), rgb(var(--hx-rgb) / 0.10));
+  }
+  html.hx .hx-rail-sel.on { opacity: 1; }
+  html.hx .hx-rail-sel.no-anim, html.hx.fx-lite .hx-rail-sel { transition: none; }
+  html.hx .hx-rail-sel::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--green); box-shadow: 0 0 10px var(--green); }
+  html.hx .hx-rail-sel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); opacity: 0; background: linear-gradient(90deg, transparent, rgba(190,244,255,0.75), transparent); }   /* parked off to the left: invisible unless sweeping */
+  html.hx .hx-rail-sel.warp::after { opacity: 1; animation: hxScanX 0.45s ease-out; }
+  html.hx .stv-tabs { position: relative; z-index: 1; gap: 0; }
+  html.hx .stv-tab {
+    counter-increment: hxtab; height: 36px; max-width: 60vw; gap: 7px;
+    padding: 0 20px 0 17px; margin-right: -7px; border: 0; box-shadow: none;
+    clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+    background: rgb(var(--hx-rgb) / 0.06); color: var(--dim); transition: color 0.2s;
+  }
+  html.hx .stv-tab::before { content: counter(hxtab, decimal-leading-zero); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: var(--dim); }
+  html.hx .stv-tab.active { background: transparent; box-shadow: none; color: var(--text); }
+  html.hx .stv-tab.active::before { color: var(--green); text-shadow: 0 0 8px var(--green-glow); }
+  html.hx .stv-tab.active .stv-tab-name { color: #fff; text-shadow: 0 0 10px var(--green-glow); }
+  html.hx .stv-tab-name { font-size: 12px; }
+  html.hx .stv-tab-x { width: 22px; height: 22px; background: none; color: var(--text2); font-size: 15px; }
+  html.hx .stv-tab-add {
+    width: 40px; height: 36px; border: 0; background-color: rgb(var(--hx-rgb) / 0.13);
+    clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+  }
+
+  /* phones: labels stay readable at arm's length */
+  @media (pointer: coarse) {
+    html.hx .h-status { font-size: 10px; }
+    html.hx :is(.dash-add-top, .srv-open, .sf-btn, .sf-seg-btn, .skin-btn) { font-size: 11px; letter-spacing: 0.1em; }
+    html.hx .stat-l, html.hx .sf-field, html.hx .auth-label { font-size: 10px; letter-spacing: 0.14em; }
+    html.hx .dash-sec h2, html.hx .an-h2, html.hx .sf-title, html.hx .sheet-title { font-size: 11px; letter-spacing: 0.18em; }
+    html.hx .h-drop-item { font-size: 11px; padding: 12px 14px; }
+    html.hx .hx-dock-i { font-size: 10px; letter-spacing: 0.12em; }
+  }
+  /* phones: drop the filler line so the content starts higher */
+  @media (max-width: 600px) { html.hx .dash-sub { display: none; } html.hx .dash-title { margin-bottom: 18px; } }
+
+  /* ══ COMPACT ══  Small screens are the normal case: chrome stays thin so the
+     content (above all the terminal) gets the pixels. Visuals shrink, tap
+     areas stay finger-sized. */
+  html.hx .header { padding-top: calc(5px + var(--safe-t)); padding-bottom: 5px; }
+  html.hx .h-logo { width: 28px; height: 28px; }
+  html.hx .h-btn { width: 30px; height: 28px; }
+  html.hx .h-status { padding: 4px 9px 4px 8px; }
+  @media (max-width: 899px) {
+    html.hx .header { padding-left: 10px; padding-right: 10px; gap: 8px; }
+    html.hx .header::after { left: 10px; width: 48px; }
+    html.hx .h-srv::before { display: none; }
+    /* in the terminal the app bar goes away entirely — its own bar is enough */
+    html.hx #app[data-hx-view="term"] > .header { display: none; }
+    html.hx #app[data-hx-view="term"] .stv-header { padding-top: calc(4px + var(--safe-t)); }
+
+    /* dock: a slim strip, core barely proud of it */
+    html.hx .hx-dock { margin-top: -6px; padding: 8px 4px calc(2px + var(--safe-b)); }
+    html.hx .hx-dock::before, html.hx .hx-dock::after {
+      clip-path: polygon(0 6px, calc(50% - 40px) 6px, calc(50% - 32px) 0, calc(50% + 32px) 0, calc(50% + 40px) 6px, 100% 6px, 100% 100%, 0 100%);
+    }
+    html.hx .hx-dock-i { min-height: 38px; gap: 2px; padding: 2px; font-size: 8.5px; letter-spacing: 0.1em; }
+    html.hx .hx-dock-i > svg { width: 18px; height: 18px; }
+    html.hx .hx-dock-core { flex: 0 0 58px; margin-top: -7px; gap: 1px; }
+    html.hx .hx-core-hex { width: 36px; height: 33px; }
+    html.hx .hx-core-hex .hx-reactor { width: 22px; height: 22px; }
+    html.hx .hx-dock-sel::before { inset: 0 4px; --s: 7px; }
+    html.hx .scroll-fab { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); width: 34px; height: 34px; }
+    html.hx #toast { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); padding: 7px 14px; }
+
+    /* pages */
+    html.hx .dash-wrap { padding: 12px 12px calc(20px + var(--safe-b)); }
+    html.hx .dash-title { font-size: 0.9rem; margin: 0 0 10px; padding-bottom: 6px; letter-spacing: 0.1em; }
+    html.hx .dash-title::after { width: 36px; }
+    /* the header already names the node — no second title above its sessions */
+    html.hx #view-screens .dash-title { display: none; }
+    html.hx #view-screens:has(#backToPanes:not([hidden])) .dash-title { display: block; }
+    html.hx .dash-sec { margin-bottom: 8px; gap: 6px; }
+    html.hx :is(.dash-add-top, .srv-open) { padding: 6px 10px; font-size: 10px; }
+    html.hx .dash-search { padding: 6px 10px; }
+    html.hx .dash-summary { padding: 7px 11px; margin-bottom: 12px; font-size: 11px; }
+    html.hx .srv-grid, html.hx .an-grid { gap: 8px; }
+    html.hx .srv-card, html.hx .an-card { padding: 10px 12px; }
+    html.hx .an-card { gap: 8px; }
+    html.hx .srv-card .srv-sub { margin-top: 4px; }
+    html.hx .srv-screens { margin-top: 7px; gap: 5px; }
+    html.hx .srv-chip { padding: 3px 8px; font-size: 10px; }
+    html.hx .srv-card .srv-acts { padding-top: 9px; }
+    html.hx .srv-icon { width: 28px; height: 28px; }
+    html.hx .dash-stats { gap: 6px; margin-bottom: 12px; }
+    html.hx .stat { padding: 8px 10px; }
+    html.hx .stat-n { font-size: 1.05rem; }
+    html.hx .stat-l { font-size: 8.5px; letter-spacing: 0.12em; margin-top: 2px; }
+    html.hx :is(.srv-card, .an-card, .stat)::before { top: calc(var(--hx-c) + 2px); height: 12px; }
+    html.hx .dash-empty { padding: 14px 12px; font-size: 0.8rem; }
+    html.hx .srv-form { padding: 12px; gap: 9px; margin-bottom: 14px; }
+    html.hx .sf-btn { padding: 9px; }
+    html.hx .scr-card { padding: 8px 10px; gap: 9px; }
+    html.hx .scr-card::before { width: 17px; font-size: 10px; }
+    html.hx .scr-name { font-size: 13px; }
+    html.hx .scr-meta { margin-top: 3px; }
+    html.hx .an-inc { padding: 8px 10px; font-size: 0.78rem; }
+
+    /* terminal chrome */
+    html.hx .stv-header { padding: 4px 6px; gap: 5px; }
+    html.hx .stv-back { padding: 5px 7px !important; font-size: 10px; letter-spacing: 0.03em; }
+    html.hx #watchBtn { font-size: 12px !important; }
+    html.hx .stv-inputbar { padding: 4px 6px; gap: 4px; }
+    html.hx .stv-input-field, html.hx .stv-input-send { height: 32px; }
+    html.hx .stv-input-send { padding: 0 9px; }
+    html.hx .stv-keybar { padding: 4px 6px; gap: 4px; }
+    html.hx .stv-key { height: 30px; min-width: 36px; padding: 0 8px; }
+    html.hx .stv-tabbar { padding: 4px 6px calc(4px + var(--safe-b)); gap: 6px; }
+    html.hx .stv-tab { height: 28px; padding: 0 15px 0 13px; gap: 5px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+    html.hx .hx-rail-sel { clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+    html.hx .stv-tab-name { font-size: 11px; }
+    html.hx .stv-tab-x { width: 18px; height: 18px; font-size: 13px; }
+    html.hx .stv-tab-add { width: 34px; height: 28px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+
+    /* agent chat */
+    html.hx .chat-toolbar { padding: 4px 10px; }
+    html.hx .agent-btn { padding: 4px 9px; }
+    html.hx .quickbar { padding: 4px 10px; gap: 5px; }
+    html.hx .q-btn { padding: 4px 9px; }
+    html.hx .prompt-bar { padding: 6px 10px calc(6px + var(--safe-b)); gap: 7px; }
+    html.hx .prompt-wrap { min-height: 36px; padding: 6px 10px; }
+    html.hx .prompt-send, html.hx .prompt-attach { width: 34px; height: 34px; }
+    html.hx #messages { padding: 10px; }
+    html.hx .welcome { padding: 16px 12px; gap: 12px; }
+    html.hx .welcome-badge { padding: 12px 14px; }
+    html.hx .wg-btn { padding: 8px 10px; }
+    html.hx .cmd-input { padding: 7px 10px; }
+    html.hx .cmd-output { padding: 9px 10px; }
+
+    /* sheets + menu */
+    html.hx .sheet { padding: 6px 10px calc(8px + var(--safe-b)); }
+    html.hx .sheet-row { padding: 8px 10px; margin: 2px 0; }
+    html.hx .sheet-srv { padding: 8px 4px 3px; }
+    html.hx .h-drop-item { padding: 9px 12px; font-size: 10.5px; }
+    html.hx .skin-btn { min-height: 28px; padding: 5px 6px; }
+  }
+  /* ══════════════ ORBITAL DECK — widget placement ══════════════
+     phone    the dock is a curved horizon with the core at its apex.
+     tabs     nodes on an energy conduit — idle ones stay small, the active
+              one opens up; a pulse runs the line on a switch.
+     rows     sessions are single-line target tracks with a state rail. */
+
+  /* ── tabs: conduit nodes ── */
+  html.hx .stv-tabbar .stv-tabs {
+    gap: 12px; padding: 0 9px; align-items: center;
+    background: linear-gradient(90deg, transparent, var(--border-hi) 12px, var(--border-hi) calc(100% - 12px), transparent) 0 50% / 100% 1px no-repeat;
+  }
+  html.hx .stv-tabbar .stv-tab {
+    position: relative; isolation: isolate; height: 26px; margin: 0; padding: 0 13px; gap: 6px;
+    max-width: 104px; border: 0; color: var(--text2);
+    background: var(--border-hi);
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+  }
+  html.hx .stv-tabbar .stv-tab::after {
+    content: ''; position: absolute; inset: 1px; z-index: -1; background: #061420;
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+  }
+  html.hx .stv-tabbar .stv-tab::before { font-size: 8.5px; color: var(--dim); text-shadow: none; }
+  html.hx .stv-tabbar .stv-tab .stv-tab-srv { display: none; }
+  html.hx .stv-tabbar .stv-tab .stv-tab-name { font-size: 10.5px; font-weight: 500; }
+  html.hx .stv-tabbar .stv-tab.active { max-width: min(62vw, 300px); padding: 0 9px 0 14px; background: var(--green); color: var(--text); }
+  html.hx .stv-tabbar .stv-tab.active::after { background: linear-gradient(180deg, #0f3a55, #072033); }
+  html.hx .stv-tabbar .stv-tab.active::before { color: var(--green); text-shadow: 0 0 8px var(--green-glow); }
+  html.hx .stv-tabbar .stv-tab.active .stv-tab-srv { display: inline; font-size: 8px; letter-spacing: 0.12em; color: var(--text2); max-width: 64px; }
+  html.hx .stv-tabbar .stv-tab.active .stv-tab-name { font-size: 11.5px; font-weight: 600; color: #fff; text-shadow: 0 0 10px var(--green-glow); }
+  html.hx .stv-tabbar .stv-tab.hx-ignite { animation: hxIgnite 0.4s cubic-bezier(0.2,0.9,0.2,1.15); }
+  @keyframes hxIgnite { 0% { transform: scaleX(0.55); filter: brightness(2.6); } 60% { filter: brightness(1.5); } 100% { transform: none; filter: none; } }
+  html.hx.fx-calm .stv-tabbar .stv-tab.hx-ignite { animation-name: hxIgniteCalm; }
+  @keyframes hxIgniteCalm { 0% { transform: scaleX(0.55); opacity: 0.5; } 100% { transform: none; opacity: 1; } }
+  html.hx .stv-tabbar .stv-tab-x { width: 18px; height: 18px; font-size: 13px; margin-right: -2px; }
+  html.hx .stv-tabbar .stv-tab-add {
+    width: 34px; height: 26px; border: 0; color: var(--green); background-color: rgb(var(--hx-rgb) / 0.16);
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+  }
+  html.hx .stv-tabbar .hx-rail-sel::before { display: none; }
+
+  /* ── sessions: single-line target tracks ── */
+  html.hx .scr-card { min-height: 42px; padding: 0 8px 0 13px; gap: 10px; }
+  html.hx .scr-card > .srv-dot {   /* the status dot becomes the track's state rail */
+    position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; height: auto;
+    border-radius: 0 !important; background: var(--orange); box-shadow: 0 0 6px rgba(255,181,71,0.5);
+  }
+  html.hx .scr-card > .srv-dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok-glow); }
+  html.hx .scr-card::before { width: 16px; font-size: 9.5px; }
+  html.hx .scr-info { display: flex; align-items: center; gap: 10px; }
+  html.hx .scr-name { flex: 0 1 auto; min-width: 0; font-size: 13px; }
+  html.hx .scr-meta { margin: 0 0 0 auto; flex-shrink: 0; gap: 7px; font-size: 9.5px; }
+  html.hx .scr-meta .scr-badge { background: none; padding: 0; clip-path: none; letter-spacing: 0.16em; }
+  html.hx .scr-card .srv-icon { width: 26px; height: 26px; border-color: transparent; background: none; clip-path: none; color: var(--dim); font-size: 12px; }
+  html.hx .scr-chevron { font-size: 14px; }
+  html.hx .scr-card:active { background: linear-gradient(90deg, rgb(var(--hx-rgb) / 0.16), transparent 85%); }
+  @media (max-width: 420px) { html.hx .scr-pid { display: none; } }
+
+  /* ── stats: load bars are segmented power cells ── */
+  html.hx .an-bar { height: 7px; background: repeating-linear-gradient(90deg, rgb(var(--hx-rgb) / 0.13) 0 5px, transparent 5px 7px); }
+  html.hx .an-bar span {
+    box-shadow: none;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+            mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  }
+  /* count chips: skewed number plates */
+  html.hx .scr-count { padding: 2px 9px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: var(--green); color: var(--on-accent); }
+
+  /* ── phone: the dock is a horizon ── */
+  @media (max-width: 899px) {
+    html.hx .hx-dock { margin-top: -4px; padding: 5px 2px calc(1px + var(--safe-b)); align-items: flex-start; }
+    html.hx .hx-dock::before, html.hx .hx-dock::after { clip-path: ellipse(78% 100% at 50% 100%); }
+    html.hx .hx-dock::before { background: linear-gradient(90deg, transparent, var(--green) 30%, #c8f5ff 50%, var(--green) 70%, transparent); }
+    html.hx .hx-dock::after { top: 1.5px; background: radial-gradient(60% 90% at 50% 0%, #0a2740, var(--bg2) 70%); }
+    html.hx .hx-dock-i { min-height: 36px; margin-top: 3px; }
+    html.hx .hx-dock-i[data-dock="servers"], html.hx .hx-dock-i[data-dock="analytics"] { margin-top: 9px; }
+    html.hx .hx-dock-core { margin-top: -6px; }
+    html.hx .hx-dock-sel > i {
+      background:
+        linear-gradient(var(--green), var(--green)) 50% 100% / 40% 2px no-repeat,
+        radial-gradient(60% 80% at 50% 100%, rgb(var(--hx-rgb) / 0.24), transparent 72%);
+    }
+    html.hx .stv-tabbar { padding: 5px 6px calc(5px + var(--safe-b)); }
+  }
+
+  /* ══ ZERO-ROW TABS ══
+     No bar of their own: the conduit lives inside the terminal's top bar and
+     the active node *is* the session title. */
+  html.hx .stv-header .stv-tabbar { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; gap: 5px; }
+  html.hx .stv-header #termName { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html.hx .stv-header .stv-tab { flex: 0 0 auto; }
+  html.hx .stv-header .stv-tabs { scroll-padding-inline: 9px; }   /* keep the reticle's brackets in view */
+  html.hx .stv-header .stv-tab.active { max-width: min(44vw, 260px); }
+  @media (max-width: 899px) {
+    html.hx #termBackBtn { font-size: 0; padding: 4px 9px !important; }
+    html.hx #termBackBtn::before { content: '\2039'; font-size: 17px; line-height: 1; }
+    /* state is a single LED; the grid size is noise on a phone */
+    html.hx .stv-header .stv-status { font-size: 0; width: 7px; height: 7px; flex-shrink: 0; margin: 0 2px; transform: rotate(45deg); background: var(--dim); }
+    html.hx .stv-header .stv-status.idle { background: var(--orange); box-shadow: 0 0 6px rgba(255,181,71,0.6); }
+    html.hx .stv-header .stv-status.live { background: var(--ok); box-shadow: 0 0 8px var(--ok-glow); }
+    html.hx .stv-header .stv-tabs { gap: 9px; padding: 0 8px; }
+    html.hx .stv-header .stv-tab:not(.active) { padding: 0 11px; }
+    html.hx .stv-header .stv-tab:not(.active) .stv-tab-name,
+    html.hx .stv-header .stv-tab.active .stv-tab-srv { display: none; }
+    html.hx .stv-header .stv-tab-add { width: 30px; }
+  }
+    /* ══ ONE LANGUAGE: NODES ON A CONDUIT ══
+     Tabs, the phone dock and the desktop sidebar are the same thing: hex
+     nodes on an energy line. The selected node is simply lit; a soft halo
+     glides to it and a pulse runs the line. No brackets. */
+  html.hx .stv-tabbar .hx-rail-sel {
+    clip-path: none;
+    background:
+      linear-gradient(90deg, transparent, #b8f1ff 50%, transparent) 50% 50% / 100% 1.5px no-repeat,
+      radial-gradient(50% 150% at 50% 50%, rgb(var(--hx-rgb) / 0.34), transparent 72%);
+  }
+  html.hx .hx-dock .hx-dock-sel::before { display: none; }
+  html.hx .hx-dock .hx-dock-sel > i { background: radial-gradient(closest-side, rgb(var(--hx-rgb) / 0.34), transparent); }
+
+  /* nav nodes: same hex as a tab, with the icon inside */
+  html.hx .hx-dock-i:not(.hx-dock-core) { justify-content: flex-start; gap: 3px; padding: 0; }
+  html.hx .hx-dock-i:not(.hx-dock-core)::before, html.hx .hx-dock-i:not(.hx-dock-core)::after {
+    content: ''; position: absolute; top: 0; left: calc(50% - 20px); width: 40px; height: 28px; pointer-events: none;
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%);
+  }
+  html.hx .hx-dock-i:not(.hx-dock-core)::before { background: var(--border-hi); }
+  html.hx .hx-dock-i:not(.hx-dock-core)::after { top: 1px; left: calc(50% - 19px); width: 38px; height: 26px; background: #061420; }
+  html.hx .hx-dock-i:not(.hx-dock-core) > svg { position: relative; z-index: 1; width: 16px; height: 16px; margin: 6px 0; flex-shrink: 0; }
+  html.hx .hx-dock-i.active::before { background: var(--green); }
+  html.hx .hx-dock-i.active::after { background: linear-gradient(180deg, #0f3a55, #072033); }
+  html.hx .hx-dock-i.active > svg { color: #fff; filter: drop-shadow(0 0 4px var(--green)); }
+  html.hx:not(.fx-lite) .hx-dock-i.hx-ignite::before, html.hx:not(.fx-lite) .hx-dock-i.hx-ignite::after { animation: hxIgniteCalm 0.4s cubic-bezier(0.2,0.9,0.2,1.15); }
+
+  @media (max-width: 899px) {
+    html.hx .hx-dock-i { min-height: 40px; }
+  }
+
+  /* ── desktop ── */
+  @media (min-width: 900px) {
+    html.hx #app { display: grid; grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    html.hx #app > .header { grid-column: 1 / -1; grid-row: 1; }
+    html.hx #app > .view { grid-column: 2; grid-row: 2; min-width: 0; }
+    html.hx #app.term-fs { grid-template-columns: 0 minmax(0, 1fr); }
+    html.hx #app.term-fs .hx-dock { display: none; }
+    html.hx .header::after { left: 50%; width: 340px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--green), transparent); }
+    html.hx .h-srv { max-width: 30vw; }
+    html.hx .h-srv::before { display: inline; margin: 0 8px 0 0; }
+    html.hx .dash-wrap { padding-top: 22px; }
+    html.hx .dash-title { font-size: 1.1rem; }
+    html.hx .scr-card { padding: 0 10px 0 14px; min-height: 40px; }
+    html.hx .stv-header .stv-tab { height: 28px; max-width: 150px; }
+    html.hx .stv-header .stv-tab-add { height: 28px; }
+
+    /* sidebar: a vertical conduit. Nodes only — the name slides out on hover. */
+    html.hx .hx-dock {
+      grid-column: 1; grid-row: 2; flex-direction: column; align-items: center; justify-content: flex-start;
+      margin: 0; padding: 22px 0 16px; gap: 20px; overflow: visible;
+      background:
+        linear-gradient(180deg, transparent, var(--border-hi) 26px, var(--border-hi) calc(100% - 40px), transparent) 50% 0 / 1px 100% no-repeat,
+        linear-gradient(90deg, var(--bg2), rgba(3,10,18,0.35));
+    }
+    html.hx .hx-dock::before, html.hx .hx-dock::after { display: none; }
+    html.hx .hx-dock-i { flex: 0 0 28px; width: 54px; max-width: none; min-height: 0; margin: 0; }
+    html.hx .hx-dock-core { flex: 0 0 40px; margin: 0; padding: 0; justify-content: center; }
+    html.hx .hx-core-hex { width: 42px; height: 38px; }
+    html.hx .hx-core-hex .hx-reactor { width: 26px; height: 26px; }
+    html.hx .hx-dock-i > span:last-child {   /* callout */
+      position: absolute; left: 100%; top: 50%; z-index: 5; padding: 6px 11px 6px 10px; white-space: nowrap; pointer-events: none;
+      font-size: 9.5px; letter-spacing: 0.2em; color: var(--text);
+      background: var(--surface2); box-shadow: inset 2px 0 0 var(--green), inset 0 0 0 1px var(--border-hi);
+      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
+      opacity: 0; transform: translate(-10px, -50%); transition: opacity 0.14s, transform 0.18s cubic-bezier(0.2,0.8,0.2,1);
+    }
+    html.hx .hx-dock-i:hover > span:last-child, html.hx .hx-dock-i:focus-visible > span:last-child { opacity: 1; transform: translate(2px, -50%); }
+    html.hx.fx-lite .hx-dock-i > span:last-child { transition: none; }
+
+    /* JUMP + history open as a centred holo window, not a full-width sheet */
+    html.hx .sheet-backdrop { align-items: center; justify-content: center; }
+    html.hx .sheet-backdrop .sheet { width: min(560px, 92vw); max-height: 72vh; padding: 12px 14px 14px; border-bottom: 1px solid var(--border-hi); box-shadow: 0 0 0 1px rgba(2,6,12,0.9), 0 24px 60px rgba(0,0,0,0.6); }
+    html.hx .sheet-backdrop .sheet.sheet-tall { width: min(1000px, 94vw); height: 84vh; max-height: 84vh; }
+    html.hx .sheet-grip { display: none; }
+    html.hx:not(.fx-lite) .sheet-backdrop .sheet { animation: hxWin 0.42s cubic-bezier(0.65,0,0.25,1); }
+  }
+
+  /* ══ PHONE TOP BAR: the tabs get the room ══
+     kbd / full / notify fold into one overflow node, so the conduit can show
+     several tabs instead of one and a half. */
+  @media (max-width: 899px) {
+    html.hx .stv-header { position: relative; }
+    html.hx .hx-acts-btn { display: inline-flex; padding: 4px 8px !important; font-size: 15px; line-height: 1; }
+    html.hx .stv-header.acts-open .hx-acts-btn { color: var(--on-accent); background: var(--green); }
+    html.hx .stv-acts {
+      display: none; position: absolute; right: 6px; top: calc(100% + 4px); z-index: 40;
+      flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; min-width: 132px;
+      background: var(--surface2); border: 1px solid var(--border-hi); box-shadow: 0 14px 30px rgba(0,0,0,0.6);
+    }
+    html.hx .stv-header.acts-open .stv-acts { display: flex; }
+    html.hx:not(.fx-lite) .stv-header.acts-open .stv-acts { animation: hxUnroll 0.22s cubic-bezier(0.65,0,0.25,1); }
+    html.hx .stv-acts .stv-back { min-height: 36px; padding: 8px 12px !important; justify-content: flex-start; font-size: 11px !important; letter-spacing: 0.14em; }
+    html.hx .stv-acts .stv-back:nth-child(1)::after { content: 'keyboard'; }
+    html.hx .stv-acts .stv-back:nth-child(2)::after { content: ' screen'; white-space: pre; }
+    html.hx .stv-acts .stv-back:nth-child(3)::after { content: 'notify when quiet'; margin-left: 8px; }
+    html.hx .stv-acts .stv-back:nth-child(1) { font-size: 0 !important; }
+    html.hx .stv-acts .stv-back:nth-child(1)::after { font-size: 11px; }
+    /* tabs: tighter idle nodes, soft fade where the line scrolls on */
+    html.hx .stv-header .stv-tabs {
+      gap: 7px; padding: 0 9px;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 9px, #000 calc(100% - 16px), transparent);
+              mask-image: linear-gradient(90deg, transparent, #000 9px, #000 calc(100% - 16px), transparent);
+    }
+    html.hx .stv-header .stv-tab:not(.active) { padding: 0 10px; }
+    html.hx .stv-header .stv-tabs:has(.stv-tab:nth-child(4)) .stv-tab.active { max-width: 34vw; }
+  }
+
+  /* ══ MOTION ══
+     Windows open the way they do in a holo workspace: a line of light strikes,
+     widens into the panel, the frame traces itself edge by edge, then the
+     contents rise and the rows stream in. All one-shot, compositor-friendly
+     (clip-path / transform / opacity); brightness passes are full-tier only. */
+  @keyframes hxWin {
+    0%   { opacity: 0; clip-path: inset(49.5% 49.5% 49.5% 49.5%); filter: brightness(3) saturate(0.3); }
+    34%  { opacity: 1; clip-path: inset(49.5% 0 49.5% 0); filter: brightness(2.4) saturate(0.5); }
+    74%  { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.4); }
+    82%  { opacity: 0.7; }
+    88%  { opacity: 1; }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
+  }
+  @keyframes hxWinCalm {
+    0%   { opacity: 0; clip-path: inset(49.5% 49.5% 49.5% 49.5%); }
+    34%  { opacity: 1; clip-path: inset(49.5% 0 49.5% 0); }
+    78%  { opacity: 1; clip-path: inset(0 0 0 0); }
+    84%  { opacity: 0.75; }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); }
+  }
+  /* drop-down: unrolls from its top edge */
+  @keyframes hxUnroll {
+    0%   { opacity: 0; clip-path: inset(0 50% 100% 50%); }
+    35%  { opacity: 1; clip-path: inset(0 0 calc(100% - 2px) 0); }
+    100% { opacity: 1; clip-path: inset(0 0 0 0); }
+  }
+  /* bottom sheet: rises, then opens upward from a line */
+  @keyframes hxSheet {
+    0%   { opacity: 0; transform: translateY(24px); clip-path: inset(calc(100% - 2px) 30% 0 30%); }
+    35%  { opacity: 1; transform: none; clip-path: inset(calc(100% - 2px) 0 0 0); }
+    100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+  }
+  @keyframes hxScrim { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes hxRise { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+  @keyframes hxRow { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+  @keyframes hxPanel { 0% { opacity: 0; transform: translateX(-12px) scale(0.985); } 100% { opacity: 1; transform: none; } }
+  /* frame trace: top → right → bottom → left, then it settles into the hairline */
+  @keyframes hxTrace {
+    0%   { opacity: 1; background-size: 0 1px, 1px 0, 0 1px, 1px 0; }
+    30%  { opacity: 1; background-size: 100% 1px, 1px 0, 0 1px, 1px 0; }
+    50%  { opacity: 1; background-size: 100% 1px, 1px 100%, 0 1px, 1px 0; }
+    75%  { opacity: 1; background-size: 100% 1px, 1px 100%, 100% 1px, 1px 0; }
+    92%  { opacity: 1; background-size: 100% 1px, 1px 100%, 100% 1px, 1px 100%; }
+    100% { opacity: 0; background-size: 100% 1px, 1px 100%, 100% 1px, 1px 100%; }
+  }
+  @keyframes hxScanX { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes hxSweepBg { from { background-position: 150% 0; } to { background-position: -60% 0; } }
+  @keyframes hxBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  /* the view-level open is driven from JS (it starts at the tap point) */
+  html.hx:not(.fx-lite) .view.active { animation: none; }
+  .hx-beam, .hx-ping { position: fixed; z-index: 190; pointer-events: none; }
+  .hx-beam { height: 1px; transform-origin: 0 50%; background: linear-gradient(90deg, rgb(var(--hx-rgb) / 0.9), rgb(var(--hx-rgb) / 0)); box-shadow: 0 0 8px rgb(var(--hx-rgb) / 0.8); }
+  .hx-ping { width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 1px solid var(--green); box-shadow: 0 0 10px rgb(var(--hx-rgb) / 0.7), inset 0 0 6px rgb(var(--hx-rgb) / 0.5); }
+
+  /* overlays that appear on their own (menu, sheets, forms, auth, direct terminal) */
+  html.hx:not(.fx-lite) .h-drop.open { animation: hxUnroll 0.26s cubic-bezier(0.65,0,0.25,1); }
+  html.hx:not(.fx-lite) .h-drop.open > * { animation: hxRow 0.3s cubic-bezier(0.2,0.8,0.2,1) backwards; animation-delay: 0.08s; }
+  html.hx:not(.fx-lite) .h-drop.open > :nth-child(n+3) { animation-delay: 0.11s; }
+  html.hx:not(.fx-lite) .h-drop.open > :nth-child(n+5) { animation-delay: 0.14s; }
+  html.hx:not(.fx-lite) .h-drop.open > :nth-child(n+7) { animation-delay: 0.17s; }
+  html.hx:not(.fx-lite) .sheet-backdrop { animation: hxScrim 0.25s ease-out; }
+  html.hx:not(.fx-lite) .sheet { animation: hxSheet 0.36s cubic-bezier(0.65,0,0.25,1); }
+  html.hx:not(.fx-lite) .sheet > :not(.sheet-grip) { animation: hxRise 0.24s ease-out 0.16s backwards; }
+  html.hx:not(.fx-lite) .sheet-row { animation: hxRow 0.26s cubic-bezier(0.2,0.8,0.2,1) 0.2s backwards; }
+  html.hx:not(.fx-lite) :is(.srv-form, .auth-card, #dterm, #toast.visible) { animation: hxWin 0.48s cubic-bezier(0.65,0,0.25,1); }
+  html.hx.fx-calm :is(.srv-form, .auth-card, #dterm, #toast.visible) { animation-name: hxWinCalm; animation-duration: 0.4s; }
+  html.hx:not(.fx-lite) #toast.visible { animation-duration: 0.32s; }
+  html.hx:not(.fx-lite) :is(.srv-form, .auth-card) > * { animation: hxRise 0.26s ease-out 0.22s backwards; }
+  html.hx:not(.fx-lite) .dterm-body { animation: hxRise 0.26s ease-out 0.24s backwards; }
+
+  /* panels inside a view that just opened */
+  html.hx :is(.srv-card, .stat, .an-card, .dash-summary, .dash-list, .srv-form, .auth-card, .welcome-badge) { position: relative; }
+  html.hx:not(.fx-lite) :is(.view.hx-enter :is(.srv-card, .stat, .an-card, .dash-summary, .dash-list, .welcome-badge), .srv-form, .auth-card)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    --t: var(--cyan);
+    background:
+      linear-gradient(var(--t), var(--t)) 0 0 / 0 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 0 / 1px 0 no-repeat,
+      linear-gradient(var(--t), var(--t)) 100% 100% / 0 1px no-repeat,
+      linear-gradient(var(--t), var(--t)) 0 100% / 1px 0 no-repeat;
+    filter: drop-shadow(0 0 3px var(--green));
+    animation: hxTrace 0.7s cubic-bezier(0.65,0,0.25,1) 0.06s both;
+  }
+  html.hx.fx-calm :is(.view.hx-enter :is(.srv-card, .stat, .an-card, .dash-summary, .dash-list, .welcome-badge), .srv-form, .auth-card)::after { filter: none; }
+  html.hx:not(.fx-lite) .view.hx-enter :is(.dash-title, .dash-sub, .dash-sec, .an-h2) { animation: hxRow 0.28s cubic-bezier(0.2,0.8,0.2,1) 0.03s backwards; }
+  html.hx:not(.fx-lite) .view.hx-enter .dash-sub { animation-delay: 0.06s; }
+  html.hx:not(.fx-lite) .view.hx-enter :is(.dash-sec, .an-h2) { animation-delay: 0.09s; }
+  html.hx:not(.fx-lite) .view.hx-enter .dash-title::after { animation: hxLock 0.4s cubic-bezier(0.2,0.8,0.2,1) 0.12s backwards; }
+  html.hx:not(.fx-lite) .view.hx-enter :is(.srv-card, .stat, .an-card, .dash-summary, .dash-list, .welcome-badge) {
+    animation: hxPanel 0.3s cubic-bezier(0.2,0.8,0.2,1) backwards; animation-delay: calc(0.06s + var(--hx-i, 0) * 38ms);
+  }
+  html.hx .view :is(.srv-card, .stat, .an-card):nth-child(2) { --hx-i: 1; }
+  html.hx .view :is(.srv-card, .stat, .an-card):nth-child(3) { --hx-i: 2; }
+  html.hx .view :is(.srv-card, .stat, .an-card):nth-child(4) { --hx-i: 3; }
+  html.hx .view :is(.srv-card, .stat, .an-card):nth-child(5) { --hx-i: 4; }
+  html.hx .view :is(.srv-card, .stat, .an-card):nth-child(n+6) { --hx-i: 5; }
+  /* rows stream in */
+  html.hx:not(.fx-lite) .view.hx-enter :is(.scr-card, .an-inc, .srv-row) { animation: hxRow 0.28s cubic-bezier(0.2,0.8,0.2,1) backwards; animation-delay: calc(0.1s + var(--hx-r, 0) * 28ms); }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(2) { --hx-r: 1; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(3) { --hx-r: 2; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(4) { --hx-r: 3; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(5) { --hx-r: 4; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(6) { --hx-r: 5; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(7) { --hx-r: 6; }
+  html.hx .view :is(.scr-card, .an-inc, .srv-row):nth-of-type(n+8) { --hx-r: 7; }
+  html.hx:not(.fx-lite) .view.hx-enter .an-bar span { transform-origin: 0 50%; animation: hxBar 0.6s cubic-bezier(0.2,0.8,0.2,1) 0.25s backwards; }
+  /* terminal + chat chrome assembles round the content */
+  html.hx:not(.fx-lite) .view.hx-enter :is(.stv-header, .chat-toolbar) > * { animation: hxRow 0.26s cubic-bezier(0.2,0.8,0.2,1) 0.06s backwards; }
+  html.hx:not(.fx-lite) .view.hx-enter :is(.stv-inputbar, .stv-keybar, .quickbar, .prompt-bar) > * { animation: hxRise 0.26s ease-out 0.1s backwards; }
+  html.hx:not(.fx-lite) .cmd-block, html.hx:not(.fx-lite) .err-block { animation: hxWinCalm 0.36s cubic-bezier(0.65,0,0.25,1); }
+  /* a selected control locks on */
+  html.hx:not(.fx-lite) :is(.tab.active, .skin-btn.active, .sf-seg-btn.active, .agent-btn.active) { animation: hxLockOn 0.32s cubic-bezier(0.2,0.9,0.2,1.2); }
+  @keyframes hxLockOn { from { opacity: 0.2; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+
+  /* pointer devices: a light sweep across controls, a scan across rows */
+  @media (hover: hover) {
+    html.hx:not(.fx-lite) :is(.dash-add-top, .srv-open, .stv-back, .stv-key, .q-btn, .hist-btn, .wg-btn, .skin-btn, .sf-btn:not(.primary), .stv-input-send:not(.primary)) {
+      background-image: linear-gradient(100deg, transparent 40%, rgb(var(--hx-rgb) / 0.38) 50%, transparent 60%);
+      background-size: 260% 100%; background-position: 150% 0; background-repeat: no-repeat;
+    }
+    html.hx:not(.fx-lite) :is(.dash-add-top, .srv-open, .stv-back, .stv-key, .q-btn, .hist-btn, .wg-btn, .skin-btn, .sf-btn:not(.primary), .stv-input-send:not(.primary)):hover { animation: hxSweepBg 0.7s ease-out; }
+    html.hx :is(.scr-card, .an-inc, .srv-row, .sheet-row) { position: relative; overflow: hidden; }
+    html.hx:not(.fx-lite) :is(.scr-card, .an-inc, .srv-row, .sheet-row)::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgb(var(--hx-rgb) / 0.16) 50%, transparent);
+    }
+    html.hx:not(.fx-lite) :is(.scr-card, .an-inc, .srv-row, .sheet-row):hover::after { animation: hxScanX 0.7s ease-out; }
+    html.hx:not(.fx-lite) .srv-card { transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1), border-color 0.12s, background 0.12s; }
+    html.hx:not(.fx-lite) .srv-card:hover { transform: translateY(-2px); }
+  }
+
+  /* ambient loops: full tier only (desktop by default) */
+  html.hx:not(.fx-lite):not(.fx-calm) .hx-ra { animation: hxSpin 14s linear infinite; }
+  html.hx:not(.fx-lite):not(.fx-calm) .hx-rb { animation: hxSpin 8s linear infinite reverse; }
+  html.hx:not(.fx-lite):not(.fx-calm) .hx-rc { animation: hxCore 2.6s ease-in-out infinite; }
+  html.hx:not(.fx-lite):not(.fx-calm) .h-dot.on { animation: hxBlink 2.4s ease-in-out infinite; }
+  html.hx.fx-lite .view.active, html.hx.fx-lite .cmd-block, html.hx.fx-lite .sys-line { animation: none; }
+  /* ══════════════ SIGNAL — type, depth, telemetry, state, actions ══════════════
+     The layer that makes the skin behave like an instrument rather than a theme:
+       type     a display face for labels and readouts; data stays monospace.
+       state    the whole palette hangs off --hx-rgb, so losing the link turns
+                the interface red and getting it back washes it green.
+       depth    pulses run the backdrop grid, a scan beam drifts down the page
+                (full tier only, never over the terminal).
+       data     arc gauges, load traces and a latency trace draw real numbers.
+       actions  every press discharges, sends transmit, errors glitch.
+     One-shots that land on an element with a standing CSS animation are driven
+     from JS (WAAPI) so they can never replay that animation. */
+
+  /* ── type ── */
+  html.hx :is(.h-word, .dash-title, .dash-sec h2, .an-h2, .sf-title, .sheet-title, .auth-title, .splash-label,
+    .welcome-top, .hx-dock-i, .stat-n, .stat-l, .tab, .h-drop-item, .dash-add-top, .srv-open, .sf-btn, .sf-seg-btn,
+    .skin-btn, .auth-btn, .dterm-title, #toast, #reconnectBanner, .dash-summary-go, .hx-clock, .sheet-srv) { font-family: var(--display); }
+  html.hx .stat-n { font-weight: 700; letter-spacing: 0.03em; }
+  html.hx .dash-title { font-weight: 700; letter-spacing: 0.16em; }
+  html.hx .h-word { font-size: 13px; }
+
+  /* ── state: the link drives the palette ── */
+  html.hx[data-hx-link="down"]     { --hx-rgb: 255 95 109; --hx-hi: 255 178 184; }
+  html.hx[data-hx-link="restored"] { --hx-rgb: 60 242 163; --hx-hi: 182 255 222; }
+  html.hx #reconnectBanner { overflow: hidden; background: #c93a49; color: #16060a; font-weight: 700; letter-spacing: 0.22em; }
+  html.hx #reconnectBanner::before {
+    content: ''; position: absolute; inset: 0 0 0 -40px; z-index: -1;
+    background: repeating-linear-gradient(-45deg, #ff5f6d 0 14px, transparent 14px 28px);
+  }
+  html.hx:not(.fx-lite) #reconnectBanner.visible::before { animation: hxHazard 0.9s linear infinite; }
+  @keyframes hxHazard { to { transform: translateX(39.6px); } }
+  .hx-sweep {
+    position: fixed; left: 0; right: 0; top: 0; height: 30vh; z-index: 195; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgb(var(--hx-rgb) / 0.2));
+    border-bottom: 2px solid var(--cyan); box-shadow: 0 8px 30px rgb(var(--hx-rgb) / 0.5);
+  }
+
+  /* ── depth: grid pulses, scan beam, scanlines + vignette (full tier) ── */
+  #hxAmbient { display: none; position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  html.hx:not(.fx-lite):not(.fx-calm) #hxAmbient { display: block; }
+  html.hx:not(.fx-lite):not(.fx-calm) #app:not([data-hx-view="term"])::after {
+    content: ''; position: fixed; inset: 0; z-index: 25; pointer-events: none;
+    background:
+      radial-gradient(120% 95% at 50% 45%, transparent 60%, rgb(0 0 0 / 0.42)),
+      repeating-linear-gradient(0deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px);
+  }
+  html.hx:not(.fx-lite):not(.fx-calm) #app:not([data-hx-view="term"])::before {
+    content: ''; position: fixed; left: 0; right: 0; top: 0; height: 14vh; z-index: 25; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgb(var(--hx-rgb) / 0.02) 70%, rgb(var(--hx-rgb) / 0.06));
+    border-bottom: 1px solid rgb(var(--hx-rgb) / 0.16);
+    animation: hxBeamY 10s linear infinite;
+  }
+  @keyframes hxBeamY { from { transform: translateY(-20vh); } to { transform: translateY(104vh); } }
+
+  /* ── boot: the splash reads out the link coming up, then shuts like a tube ── */
+  html.hx #splash { gap: 18px; }
+  html.hx .splash-icon { width: 96px; height: 96px; }
+  html.hx:not(.fx-lite) .splash-icon .hx-reactor { animation: hxReactorIn 0.7s cubic-bezier(0.2,0.8,0.2,1) backwards; }
+  @keyframes hxReactorIn { from { opacity: 0; transform: scale(0.35) rotate(-120deg); } }
+  html.hx .hx-boot { width: min(250px, 74vw); min-height: 58px; font: 500 9.5px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+  .hx-boot div { display: flex; align-items: baseline; gap: 8px; margin-top: 9px; }
+  .hx-boot div::after { content: ''; flex: 1; order: 1; border-bottom: 1px dotted rgb(var(--hx-rgb) / 0.35); }
+  .hx-boot b { order: 2; font-weight: 600; color: var(--ok); text-shadow: 0 0 8px var(--ok-glow); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.hx:not(.fx-lite) .hx-boot div { animation: hxRow 0.2s ease-out backwards; }
+  html.hx:not(.fx-lite) #splash.hidden { opacity: 1; transition: none; animation: hxShut 0.5s cubic-bezier(0.65,0,0.25,1) forwards; }
+  @keyframes hxShut {
+    0%   { opacity: 1; clip-path: inset(0 0 0 0); }
+    55%  { opacity: 1; clip-path: inset(49.8% 0 49.8% 0); }
+    100% { opacity: 0; clip-path: inset(49.8% 50% 49.8% 50%); }
+  }
+
+  /* ── auth: a scan line reads the card ── */
+  html.hx:not(.fx-lite):not(.fx-calm) .auth-card::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, transparent 55%, rgb(var(--hx-rgb) / 0.09));
+    border-bottom: 1px solid rgb(var(--hx-rgb) / 0.6);
+    animation: hxRead 4.2s cubic-bezier(0.45,0,0.55,1) infinite;
+  }
+  @keyframes hxRead { 0% { transform: translateY(-100%); opacity: 1; } 72% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+
+  /* ── header: clock, latency trace, and a conduit that runs while the agent works ── */
+  .hx-clock, .hx-trace { display: none; }
+  html.hx .hx-trace { display: block; width: 38px; height: 12px; flex-shrink: 0; overflow: visible; }
+  .hx-trace polyline, .hx-spk polyline { fill: none; stroke: var(--green); stroke-width: 1.3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  html.hx .h-status:has(.h-dot.err) .hx-trace { opacity: 0.25; }
+  @media (max-width: 600px) { html.hx .hx-trace { display: none; } }
+  @media (min-width: 601px) { html.hx .h-status { max-width: 240px; } }
+  @media (min-width: 900px) {
+    html.hx .hx-clock { display: block; flex-shrink: 0; font-size: 10.5px; font-weight: 600; letter-spacing: 0.2em; color: var(--text2); font-variant-numeric: tabular-nums; }
+    html.hx .hx-clock::before { content: 'SYS '; color: var(--dim); }
+  }
+  html.hx:not(.fx-lite) .header:has(.h-busy.on)::after {
+    left: 0; width: 100%; transform: none; box-shadow: none;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent) 0 0 / 28% 100% no-repeat;
+    animation: hxConduit 1.15s linear infinite;
+  }
+  @keyframes hxConduit { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+  /* ── telemetry: arc gauges + load trace on each stats card ── */
+  html.hx .an-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  html.hx .an-metric { position: relative; align-items: center; gap: 3px; }
+  html.hx .an-metric .an-bar { display: none; }
+  html.hx .hx-gauge { display: block; width: 64px; height: 64px; transform: rotate(135deg); overflow: visible; }
+  .hx-gauge circle { fill: none; stroke-width: 5; }
+  .hx-gauge .g-track { stroke: rgb(var(--hx-rgb) / 0.13); stroke-dasharray: 75 100; }
+  .hx-gauge .g-tick { stroke: rgb(var(--hx-rgb) / 0.4); stroke-width: 2; stroke-dasharray: 0.7 3.43; }
+  .hx-gauge .g-val { stroke: var(--green); filter: drop-shadow(0 0 3px var(--green)); }
+  .hx-gauge .g-val.warn { stroke: var(--orange); filter: drop-shadow(0 0 3px var(--orange)); }
+  .hx-gauge .g-val.crit { stroke: var(--red); filter: drop-shadow(0 0 3px var(--red)); }
+  html.hx .an-metric-top { flex-direction: column; align-items: center; gap: 2px; text-align: center; text-transform: uppercase; letter-spacing: 0.16em; font-size: 8.5px; color: var(--dim); }
+  html.hx .an-metric-top .v { display: contents; }
+  html.hx .an-metric-top .v-p {
+    position: absolute; top: 0; left: 0; right: 0; height: 64px; display: grid; place-items: center;
+    font: 700 14px/1 var(--display); letter-spacing: 0; color: var(--text); text-shadow: 0 0 10px var(--green-glow);
+  }
+  .an-metric-top .v-d::before { content: '\00a0\00b7\00a0'; }
+  html.hx .an-metric-top .v-d { font-size: 8.5px; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--text2); }
+  html.hx .an-metric-top .v-d::before { content: none; }
+  html.hx:not(.fx-lite) .view.hx-enter .g-val { animation: hxGauge 0.8s cubic-bezier(0.2,0.8,0.2,1) 0.2s backwards; }
+  @keyframes hxGauge { from { stroke-dasharray: 0 100; } }
+  html.hx .hx-spk {
+    display: block; width: 100%; height: 22px;
+    background: linear-gradient(rgb(var(--hx-rgb) / 0.09) 1px, transparent 1px) 0 0 / 100% 7px;
+    border-left: 1px solid rgb(var(--hx-rgb) / 0.3);
+  }
+
+  /* ── fleet: live nodes beacon, dead ones carry hazard tape ── */
+  html.hx :is(.srv-card-head, .an-head) > .srv-dot { position: relative; }
+  html.hx:not(.fx-lite):not(.fx-calm) :is(.srv-card-head, .an-head) > .srv-dot.on::after {
+    content: ''; position: absolute; inset: -1px; border: 1px solid var(--ok); border-radius: 50% !important;
+    animation: hxBeacon 2.6s ease-out infinite;
+  }
+  @keyframes hxBeacon { 0% { transform: scale(1); opacity: 0.8; } 70%, 100% { transform: scale(3.4); opacity: 0; } }
+  html.hx :is(.an-card.down, .srv-card:has(.srv-dot.off)) {
+    border-color: rgb(255 95 109 / 0.45);
+    background-image: var(--hx-diag),
+      repeating-linear-gradient(-45deg, rgb(255 95 109 / 0.55) 0 6px, transparent 6px 12px),
+      linear-gradient(180deg, rgb(255 95 109 / 0.08), transparent 64px);
+    background-size: auto, auto, 100% 3px, auto; background-repeat: repeat, repeat, no-repeat, repeat;
+  }
+  html.hx .srv-card:has(.srv-dot.off)::before { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  /* ── actions ── */
+  html.hx #toast { overflow: hidden; }
+  html.hx #toast::before { content: '\25B8'; margin-right: 8px; color: var(--cyan); }
+  html.hx:not(.fx-lite) #toast.visible::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--green);
+    transform-origin: 0 50%; animation: hxDrain 2s linear forwards;
+  }
+  @keyframes hxDrain { to { transform: scaleX(0); } }
+  .hx-tx {
+    position: fixed; z-index: 190; height: 2px; pointer-events: none; transform-origin: 100% 50%;
+    background: linear-gradient(90deg, transparent, var(--cyan) 60%, var(--green)); box-shadow: 0 0 10px var(--green);
+  }
+  /* a session that appears while you watch slides onto its track */
+  html.hx:not(.fx-lite) .scr-card { animation: hxRow 0.3s cubic-bezier(0.2,0.8,0.2,1) backwards; }
+  @media (hover: hover) {
+    /* holo panels lean toward the pointer; the glow that follows it is in the panel rule */
+    html.hx:not(.fx-lite) .an-card { transition: transform 0.25s cubic-bezier(0.2,0.8,0.2,1), border-color 0.12s; }
+    html.hx:not(.fx-lite):not(.fx-calm) :is(.srv-card, .an-card):hover {
+      transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-2px);
+    }
+  }
 </style>
 </head>
 <body>
 
 <!-- Splash -->
 <div id="splash">
-  <div class="splash-icon">t_</div>
+  <div class="splash-icon"><span class="logo-t">t_</span></div>
   <div class="splash-label">termi</div>
   <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+  <div class="hx-only hx-boot" id="hxBoot" aria-hidden="true"></div>
 </div>
 
 <!-- Toast -->
@@ -1243,7 +2372,7 @@
 <div id="auth" style="display:none">
   <form class="auth-card" onsubmit="authenticate(event)">
     <div class="auth-head">
-      <div class="auth-icon">t_</div>
+      <div class="auth-icon"><span class="logo-t">t_</span></div>
       <h1 class="auth-title">termi</h1>
     </div>
     <div class="auth-desc">Enter your access token to connect to the remote agent.</div>
@@ -1259,7 +2388,7 @@
 <!-- App -->
 <div id="app">
   <header class="header">
-    <a class="h-logo" href="#/servers" aria-label="termi — all servers">t_</a>
+    <a class="h-logo" href="#/servers" aria-label="termi — all servers"><span class="logo-t">t_</span></a>
     <a class="h-word" href="#/servers">termi</a>
     <nav class="h-ctx" id="hCtx" hidden aria-label="Server navigation">
       <span class="h-crumb">/</span>
@@ -1281,13 +2410,33 @@
         <button class="h-drop-item" onclick="resetSession(); closeMenu()">&#8634; Reset session</button>
         <button class="h-drop-item" onclick="clearHistory(); closeMenu()">&#128465; Clear history</button>
         <div class="h-drop-sep"></div>
-        <div class="h-drop-item" style="cursor:default; font-size:10px; color:var(--dim)">Theme</div>
-        <div class="theme-row">
-          <div class="theme-dot active" style="background:linear-gradient(135deg,#6e72f0,#5a5ed6)" onclick="setTheme('indigo')"></div>
-          <div class="theme-dot" style="background:linear-gradient(135deg,#22dd88,#1aaf6a)" onclick="setTheme('green')"></div>
-          <div class="theme-dot" style="background:linear-gradient(135deg,#6ba1ff,#3b82f6)" onclick="setTheme('blue')"></div>
-          <div class="theme-dot" style="background:linear-gradient(135deg,#ffb347,#f59e0b)" onclick="setTheme('amber')"></div>
-          <div class="theme-dot" style="background:linear-gradient(135deg,#c084fc,#9333ea)" onclick="setTheme('purple')"></div>
+        <div class="h-drop-item" style="cursor:default; font-size:10px; color:var(--dim)">Interface</div>
+        <div class="skin-seg" role="group" aria-label="Interface style">
+          <button type="button" class="skin-btn" data-skin="classic" onclick="setSkin('classic')">classic</button>
+          <button type="button" class="skin-btn" data-skin="scifi" onclick="setSkin('scifi')">sci-fi</button>
+        </div>
+        <div class="hx-only">
+          <div class="h-drop-item" style="cursor:default; font-size:10px; color:var(--dim)">Effects</div>
+          <div class="skin-seg" role="group" aria-label="Animation effects">
+            <button type="button" class="skin-btn" data-fx="auto" onclick="setFx('auto')" aria-label="Automatic: full motion on desktop, open animations only on touch devices">auto</button>
+            <button type="button" class="skin-btn" data-fx="full" onclick="setFx('full')">full</button>
+            <button type="button" class="skin-btn" data-fx="lite" onclick="setFx('lite')">lite</button>
+          </div>
+          <div class="h-drop-item" style="cursor:default; font-size:10px; color:var(--dim)">Interface sound</div>
+          <div class="skin-seg" role="group" aria-label="Interface sound">
+            <button type="button" class="skin-btn" data-sfx="off" onclick="setSfx('off')">off</button>
+            <button type="button" class="skin-btn" data-sfx="on" onclick="setSfx('on')">on</button>
+          </div>
+        </div>
+        <div class="classic-only">
+          <div class="h-drop-item" style="cursor:default; font-size:10px; color:var(--dim)">Theme</div>
+          <div class="theme-row">
+            <div class="theme-dot active" style="background:linear-gradient(135deg,#6e72f0,#5a5ed6)" onclick="setTheme('indigo')"></div>
+            <div class="theme-dot" style="background:linear-gradient(135deg,#22dd88,#1aaf6a)" onclick="setTheme('green')"></div>
+            <div class="theme-dot" style="background:linear-gradient(135deg,#6ba1ff,#3b82f6)" onclick="setTheme('blue')"></div>
+            <div class="theme-dot" style="background:linear-gradient(135deg,#ffb347,#f59e0b)" onclick="setTheme('amber')"></div>
+            <div class="theme-dot" style="background:linear-gradient(135deg,#c084fc,#9333ea)" onclick="setTheme('purple')"></div>
+          </div>
         </div>
         <div class="h-drop-sep"></div>
         <button class="h-drop-item red" onclick="logout(); closeMenu()">&#9211; Logout</button>
@@ -1430,9 +2579,12 @@
       <h2 class="stv-name" id="termName"></h2>
       <span class="stv-status" id="termStatus" role="status"></span>
       <a class="stv-back" id="addPaneBtn" href="#/screens" hidden aria-label="Open another session in a split pane" style="padding:5px 9px">+ split</a>
-      <button type="button" class="stv-back" onclick="screenFocusInput()" aria-label="Focus the terminal for direct keyboard typing" style="padding:5px 9px">kbd</button>
-      <button type="button" class="stv-back" onclick="toggleTermFullscreen()" aria-label="Full screen — hide all chrome for a bigger terminal" style="padding:5px 9px">full</button>
-      <button type="button" class="stv-back" id="watchBtn" onclick="toggleWatch()" hidden aria-label="Notify me when this session goes quiet (Claude done or waiting)" style="padding:5px 9px;font-size:14px">&#128276;</button>
+      <button type="button" class="stv-back hx-acts-btn" id="hxActsBtn" aria-label="More terminal actions: keyboard, full screen, notify" aria-expanded="false">&#8943;</button>
+      <div class="stv-acts" id="termActs">
+        <button type="button" class="stv-back" onclick="screenFocusInput()" aria-label="Focus the terminal for direct keyboard typing" style="padding:5px 9px">kbd</button>
+        <button type="button" class="stv-back" onclick="toggleTermFullscreen()" aria-label="Full screen — hide all chrome for a bigger terminal" style="padding:5px 9px">full</button>
+        <button type="button" class="stv-back" id="watchBtn" onclick="toggleWatch()" hidden aria-label="Notify me when this session goes quiet (Claude done or waiting)" style="padding:5px 9px;font-size:14px">&#128276;</button>
+      </div>
     </div>
     <div id="screenTermContainer" class="panes-1"></div>
     <button type="button" class="term-fs-exit" onclick="toggleTermFullscreen(false)" aria-label="Exit full screen">&#10005; exit full</button>
@@ -1464,6 +2616,7 @@
       <button type="button" class="stv-key kbd" data-action="paste" aria-label="Paste clipboard into terminal">paste</button>
     </div>
     <div class="stv-tabbar" id="termTabbar">
+      <div class="hx-rail-layer" aria-hidden="true"><i class="hx-rail-sel"></i></div>
       <div class="stv-tabs" id="termTabs" role="tablist" aria-label="Open screen tabs"></div>
       <button type="button" class="stv-tab-add" id="tabAddBtn" onclick="openTabPicker()" aria-label="Open a screen from any server in a new tab">+</button>
     </div>
@@ -1525,6 +2678,31 @@
       <button class="prompt-send" id="sendBtn" onclick="send()" disabled aria-label="Send message to agent">&#8593;</button>
     </div>
   </section>
+
+  <!-- Command dock — the sci-fi skin's navigation (never rendered in classic) -->
+  <nav class="hx-dock" id="hxDock" aria-label="Main navigation">
+    <span class="hx-dock-sel" aria-hidden="true"><i></i></span>
+    <a class="hx-dock-i" data-dock="servers" href="#/servers" aria-label="Fleet — all servers">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M12 8.2l3.3 1.9v3.8L12 15.8l-3.3-1.9v-3.8z"/></svg>
+      <span>Fleet</span>
+    </a>
+    <a class="hx-dock-i" data-dock="screens" href="#/srv/local/screens" aria-label="Sessions on the current server">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17v14h-17z"/><path d="M7.5 10l3 2.5-3 2.5M13 15h4"/></svg>
+      <span>Sessions</span>
+    </a>
+    <button type="button" class="hx-dock-i hx-dock-core" onclick="openTabPicker()" aria-label="Jump to any session on any server">
+      <span class="hx-core-hex"></span>
+      <span>Jump</span>
+    </button>
+    <a class="hx-dock-i" data-dock="chat" href="#/srv/local/chat" aria-label="Agent chat on the current server">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h3.2l2.1-6 3.9 12 3-9 1.9 3h4.9"/></svg>
+      <span>Agent</span>
+    </a>
+    <a class="hx-dock-i" data-dock="analytics" href="#/analytics" aria-label="Stats — fleet analytics">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></svg>
+      <span>Stats</span>
+    </a>
+  </nav>
 </div>
 
 <!-- Scroll to bottom FAB -->
@@ -2280,12 +3458,24 @@
     return Math.floor(s/86400)+'d ago';
   }
   function barClass(pct){ return pct>=90?'crit':pct>=70?'warn':''; }
-  function metricBar(label,pct,valText){
-    const p=pct==null?0:pct;
+  // One metric, two drawings: a bar (classic) and a 270° arc gauge (sci-fi).
+  function metricBar(label,pct,valText,detail){
+    const p=pct==null?0:Math.min(100,pct), c=barClass(p);
     return `<div class="an-metric">
-      <div class="an-metric-top"><span>${label}</span><span class="v">${valText}</span></div>
-      <div class="an-bar"><span class="${barClass(p)}" style="width:${Math.min(100,p)}%"></span></div>
+      <svg class="hx-gauge" viewBox="0 0 64 64" aria-hidden="true"><circle class="g-track" cx="32" cy="32" r="26" pathLength="100"/><circle class="g-tick" cx="32" cy="32" r="20" pathLength="100"/><circle class="g-val ${c}" cx="32" cy="32" r="26" pathLength="100" style="stroke-dasharray:${(p*0.75).toFixed(1)} 100"/></svg>
+      <div class="an-metric-top"><span>${label}</span><span class="v"><span class="v-p">${valText}</span>${detail?`<span class="v-d">${detail}</span>`:''}</span></div>
+      <div class="an-bar"><span class="${c}" style="width:${p}%"></span></div>
     </div>`;
+  }
+  // CPU load per server over this visit — drawn as a trace on its card.
+  const loadHist={};
+  function loadTrace(id,pct){
+    if(pct==null)return '';
+    const h=loadHist[id]||(loadHist[id]=[]);
+    h.push(Math.min(100,pct)); if(h.length>40)h.shift();
+    if(h.length<2)return '';
+    const pts=h.map((v,i)=>(i*(100/(h.length-1))).toFixed(1)+','+(17-v*0.16).toFixed(1)).join(' ');
+    return `<svg class="hx-spk" viewBox="0 0 100 18" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
   }
 
   function renderAnalytics({rows,incidents}){
@@ -2315,9 +3505,12 @@
       const m=r.metrics||{};
       return `<div class="an-card">
         <div class="an-head"><span class="srv-dot on"></span><span class="an-name">${escHtml(r.name)}</span>${upPct}</div>
-        ${metricBar('cpu load'+(m.load?' ('+m.load[0].toFixed(2)+')':''),m.loadPct,(m.loadPct==null?'–':m.loadPct+'%'))}
-        ${metricBar('memory',m.memPct,(m.memPct==null?'–':m.memPct+'% · '+fmtGb(m.memUsedKb)+'/'+fmtGb(m.memTotalKb)))}
-        ${metricBar('disk /',m.diskPct,(m.diskPct==null?'–':m.diskPct+'% · '+fmtGb(m.diskUsedKb)+'/'+fmtGb(m.diskTotalKb)))}
+        <div class="an-metrics">
+        ${metricBar('cpu load',m.loadPct,(m.loadPct==null?'–':m.loadPct+'%'),m.load?'avg '+m.load[0].toFixed(2):'')}
+        ${metricBar('memory',m.memPct,(m.memPct==null?'–':m.memPct+'%'),m.memPct==null?'':fmtGb(m.memUsedKb)+'/'+fmtGb(m.memTotalKb))}
+        ${metricBar('disk /',m.diskPct,(m.diskPct==null?'–':m.diskPct+'%'),m.diskPct==null?'':fmtGb(m.diskUsedKb)+'/'+fmtGb(m.diskTotalKb))}
+        </div>
+        ${loadTrace(r.id,m.loadPct)}
         <div class="an-foot">
           <span>up <b>${fmtUptime(m.uptimeSec)}</b></span>
           <span><b>${r.screens}</b> screen${r.screens===1?'':'s'}</span>
@@ -2778,15 +3971,28 @@
   // exactly like a real terminal. GNU screen — which downconverts opencode's
   // 24-bit color on a normal attach — is not in the path. Ephemeral: closing
   // the overlay or dropping the socket ends the app (the server kills it).
-  const DTERM_THEME={
-    background:'#0a0a0c',foreground:'#e8e8ef',cursor:'#6e72f0',
-    selectionBackground:'#6ba1ff44',
-    black:'#0a0a0c',red:'#ff6b6b',green:'#22dd88',yellow:'#ffb347',
-    blue:'#6ba1ff',magenta:'#c084fc',cyan:'#22d3ee',white:'#e8e8ef',
-    brightBlack:'#555568',brightRed:'#ff8a80',brightGreen:'#69f0ae',
-    brightYellow:'#ffd740',brightBlue:'#82b1ff',brightMagenta:'#ea80fc',
-    brightCyan:'#84ffff',brightWhite:'#ffffff',
+  // One xterm palette per skin, shared by screen panes and the direct terminal.
+  const TERM_THEMES={
+    classic:{
+      background:'#0a0a0c',foreground:'#e8e8ef',cursor:'#6e72f0',
+      selectionBackground:'#6ba1ff44',
+      black:'#0a0a0c',red:'#ff6b6b',green:'#22dd88',yellow:'#ffb347',
+      blue:'#6ba1ff',magenta:'#c084fc',cyan:'#22d3ee',white:'#e8e8ef',
+      brightBlack:'#555568',brightRed:'#ff8a80',brightGreen:'#69f0ae',
+      brightYellow:'#ffd740',brightBlue:'#82b1ff',brightMagenta:'#ea80fc',
+      brightCyan:'#84ffff',brightWhite:'#ffffff',
+    },
+    scifi:{
+      background:'#02060c',foreground:'#d6f0ff',cursor:'#52d9ff',cursorAccent:'#02060c',
+      selectionBackground:'#52d9ff44',
+      black:'#02060c',red:'#ff5f6d',green:'#3cf2a3',yellow:'#ffb547',
+      blue:'#6ea0ff',magenta:'#b99cff',cyan:'#52d9ff',white:'#d6f0ff',
+      brightBlack:'#4d6b7d',brightRed:'#ff8b95',brightGreen:'#7dffc7',
+      brightYellow:'#ffd08a',brightBlue:'#9cc0ff',brightMagenta:'#d3c2ff',
+      brightCyan:'#9eeaff',brightWhite:'#ffffff',
+    },
   };
+  function termTheme(){ return TERM_THEMES[termiSkin.ui]||TERM_THEMES.classic; }
   let dterm=null; // { id, term, fit, ro, serverId, app }
   function openDirect(app){
     if(!socket||!connected){showToast('not connected');return;}
@@ -2800,7 +4006,7 @@
     const term=new Terminal({
       cursorBlink:true, cursorStyle:'block', fontSize:screenTermFontSize(1),
       fontFamily:'JetBrains Mono, SF Mono, monospace',
-      theme:DTERM_THEME, scrollback:5000, allowProposedApi:true,
+      theme:termTheme(), scrollback:5000, allowProposedApi:true,
     });
     const fit=new FitAddon.FitAddon();
     term.loadAddon(fit); term.open(body); loadWebgl(term);
@@ -2876,15 +4082,7 @@
     const term=new Terminal({
       cursorBlink:true, cursorStyle:'block', fontSize:screenTermFontSize(screenPanes.size+1),
       fontFamily:'JetBrains Mono, SF Mono, monospace',
-      theme:{
-        background:'#0a0a0c',foreground:'#e8e8ef',cursor:'#6e72f0',
-        selectionBackground:'#6ba1ff44',
-        black:'#0a0a0c',red:'#ff6b6b',green:'#22dd88',yellow:'#ffb347',
-        blue:'#6ba1ff',magenta:'#c084fc',cyan:'#22d3ee',white:'#e8e8ef',
-        brightBlack:'#555568',brightRed:'#ff8a80',brightGreen:'#69f0ae',
-        brightYellow:'#ffd740',brightBlue:'#82b1ff',brightMagenta:'#ea80fc',
-        brightCyan:'#84ffff',brightWhite:'#ffffff',
-      },
+      theme:termTheme(),
       scrollback:5000, allowProposedApi:true,
     });
     const fit=new FitAddon.FitAddon();
@@ -3597,20 +4795,574 @@
     amber: {accent:'#ffb347',accentDark:'#f59e0b',dim:'rgba(255,179,71,0.08)',mid:'rgba(255,179,71,0.15)',glow:'rgba(255,179,71,0.25)'},
     purple:{accent:'#c084fc',accentDark:'#9333ea',dim:'rgba(192,132,252,0.08)',mid:'rgba(192,132,252,0.15)',glow:'rgba(192,132,252,0.25)'},
   };
+  // The accent picker belongs to the classic skin; the sci-fi skin has its
+  // own fixed palette (colour there carries status), so inline overrides are
+  // dropped while it is on and restored when switching back.
+  function applyAccent(){
+    const t=themes[currentTheme]||themes.indigo, r=document.documentElement.style;
+    if(termiSkin.ui==='scifi'||currentTheme==='indigo'){
+      ['--green','--green-dim','--green-mid','--green-glow','--grad'].forEach(p=>r.removeProperty(p));
+    }else{
+      r.setProperty('--green',t.accent); r.setProperty('--green-dim',t.dim);
+      r.setProperty('--green-mid',t.mid); r.setProperty('--green-glow',t.glow);
+      r.setProperty('--grad',`linear-gradient(135deg,${t.accent},${t.accentDark})`);
+    }
+    const idx={indigo:0,green:1,blue:2,amber:3,purple:4}[currentTheme];
+    document.querySelectorAll('.theme-dot').forEach((d,i)=>d.classList.toggle('active',i===idx));
+  }
   function setTheme(name){
-    const t=themes[name]; if(!t)return;
+    if(!themes[name])return;
     currentTheme=name; localStorage.setItem('termi_theme',name);
-    const r=document.documentElement.style;
-    r.setProperty('--green',t.accent); r.setProperty('--green-dim',t.dim);
-    r.setProperty('--green-mid',t.mid); r.setProperty('--green-glow',t.glow);
-    document.querySelectorAll('.h-logo,.splash-icon,.auth-icon,.auth-btn,.prompt-send:not(.busy)').forEach(el=>{
-      el.style.background=`linear-gradient(135deg,${t.accent},${t.accentDark})`;
-    });
-    document.querySelectorAll('.theme-dot').forEach(d=>d.classList.remove('active'));
-    const dots=document.querySelectorAll('.theme-dot');
-    const idx={indigo:0,green:1,blue:2,amber:3,purple:4}[name];
-    if(dots[idx])dots[idx].classList.add('active');
+    applyAccent();
     haptic('light'); showToast(name+' theme');
+  }
+
+  // ── Skin: classic / sci-fi ──────────────────────────
+  // Presentation only. The classes are set by the bootstrap in <head>
+  // (termiSkin); this keeps the menu, accent and open terminals in step.
+  const HX_REACTOR='<svg class="hx-reactor" viewBox="0 0 100 100" aria-hidden="true">'
+    +'<circle class="hx-rt" cx="50" cy="50" r="46"/>'
+    +'<g class="hx-ra"><circle class="hx-seg" cx="50" cy="50" r="38"/></g>'
+    +'<g class="hx-rb"><circle class="hx-dot" cx="50" cy="50" r="29"/></g>'
+    +'<rect class="hx-rc" x="40" y="40" width="20" height="20" transform="rotate(45 50 50)"/></svg>';
+  function syncSkinUi(){
+    document.querySelectorAll('[data-skin]').forEach(b=>b.classList.toggle('active',b.dataset.skin===termiSkin.ui));
+    document.querySelectorAll('[data-fx]').forEach(b=>b.classList.toggle('active',b.dataset.fx===termiSkin.fx));
+    document.querySelectorAll('[data-sfx]').forEach(b=>b.classList.toggle('active',(b.dataset.sfx==='on')===hxSfxOn));
+  }
+  function syncTermThemes(){
+    const t=termTheme();
+    screenPanes.forEach(p=>{ try{p.term.options.theme=t;}catch(_){} });
+    if(dterm){ try{dterm.term.options.theme=t;}catch(_){} }
+  }
+  function setSkin(ui){
+    if(ui!=='classic'&&ui!=='scifi')return;
+    termiSkin.set('termi_ui',ui);
+    applyAccent(); syncSkinUi(); syncTermThemes();
+    hxPlaceTabbar();
+    requestAnimationFrame(()=>{ hxSyncNav(false); if(typeof refitAllPanes==='function'&&route.view==='term')refitAllPanes(); });
+    haptic('light'); showToast(ui==='scifi'?'sci-fi interface':'classic interface');
+  }
+  function setFx(fx){
+    if(!['auto','full','lite'].includes(fx))return;
+    termiSkin.set('termi_fx',fx); syncSkinUi();
+    haptic('light'); showToast('effects: '+fx);
+  }
+  // ── Sci-fi motion ───────────────────────────────────
+  // Presentation only: nothing here touches app state. Every helper is a
+  // no-op unless the sci-fi skin is on and effects are not "lite".
+  const hxOn=()=>termiSkin.ui==='scifi'&&!termiSkin.lite;
+  const hxRich=()=>hxOn()&&!termiSkin.calm;
+  const HX_EASE='cubic-bezier(0.65,0,0.25,1)';
+  let hxOrigin=null;   // where the last tap/click landed — windows open from there
+  // Title "decode": scrambles a heading into place when its view opens.
+  // Stands down the moment anything else rewrites the text, so it can never
+  // overwrite a title the app set mid-animation.
+  function hxDecode(el,delay){
+    if(!el||el.children.length||el._hxBusy)return;
+    const final=el.textContent; if(!final.trim())return;
+    const glyphs='ABCDEF0123456789<>/_#%=+', dur=400; let last=final, t0=0;
+    el._hxBusy=true;
+    const step=now=>{
+      if(!t0)t0=now+(delay||0);
+      if(el.textContent!==last||!el.isConnected){ el._hxBusy=false; return; }
+      const t=Math.max(0,Math.min(1,(now-t0)/dur));
+      if(t>=1){ el.textContent=final; el._hxBusy=false; return; }
+      const keep=Math.floor(final.length*t);
+      last=final.slice(0,keep)+final.slice(keep).replace(/\S/g,()=>glyphs[Math.floor(Math.random()*glyphs.length)]);
+      el.textContent=last;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // Readouts count to their new value (from the old one when there was one).
+  function hxCount(el,from,to,suffix){
+    const dur=700, t0=performance.now(); let last=el.textContent;
+    el._hxBusy=true;
+    const step=now=>{
+      if(el.textContent!==last||!el.isConnected){ el._hxBusy=false; return; }
+      const t=Math.min(1,(now-t0)/dur);
+      last=Math.round(from+(to-from)*(1-Math.pow(1-t,3)))+suffix;
+      el.textContent=last;
+      if(t<1)requestAnimationFrame(step); else el._hxBusy=false;
+    };
+    el.textContent=last=from+suffix;
+    requestAnimationFrame(step);
+  }
+  function hxWatchReadout(el){
+    let prev=null;
+    new MutationObserver(()=>{
+      if(el._hxBusy||el.children.length)return;
+      const m=/^(\d{1,6})(%?)$/.exec(el.textContent.trim());
+      if(!m){ prev=null; return; }
+      const to=+m[1], from=prev==null?0:prev; prev=to;
+      if(hxOn()&&from!==to&&el.offsetParent)hxCount(el,from,to,m[2]);
+    }).observe(el,{childList:true,characterData:true,subtree:true});
+  }
+  // A beam of light from the tap point to the window it opened.
+  function hxBeam(a,b){
+    const len=Math.hypot(b.x-a.x,b.y-a.y); if(len<40)return;
+    const ln=document.createElement('i'); ln.className='hx-beam';
+    ln.style.cssText=`left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${Math.atan2(b.y-a.y,b.x-a.x)}rad)`;
+    document.body.appendChild(ln);
+    const rot=ln.style.transform, done=()=>ln.remove();
+    ln.animate([
+      {transform:rot+' scaleX(0)',opacity:1},
+      {transform:rot+' scaleX(1)',opacity:1,offset:0.45},
+      {transform:rot+' scaleX(1)',opacity:0},
+    ],{duration:560,easing:'ease-out'}).finished.then(done,done);
+  }
+  // Tap acknowledgement: a bracket snaps shut on the point of contact.
+  function hxPing(x,y){
+    const p=document.createElement('i'); p.className='hx-ping';
+    p.style.left=x+'px'; p.style.top=y+'px';
+    document.body.appendChild(p);
+    const done=()=>p.remove();
+    p.animate([
+      {transform:'scale(1.9) rotate(45deg)',opacity:0},
+      {transform:'scale(1) rotate(45deg)',opacity:1,offset:0.35},
+      {transform:'scale(0.45) rotate(45deg)',opacity:0},
+    ],{duration:420,easing:'ease-out'}).finished.then(done,done);
+  }
+  // How a view arrives depends on how the user got there:
+  //   drill  (tapped something in the page) — it opens like a holo window: a
+  //          line strikes at the tap point and widens into the panel.
+  //   travel (dock, back gesture, links)    — it wipes in from the side the
+  //          dock reticle is moving towards.
+  // Both are over in well under half a second. The terminal and chat views
+  // never get a transform or filter (live xterm canvas, position:fixed
+  // children), only clip + fade.
+  function hxOpenView(v,travel){
+    if(!v.animate)return;
+    const el=v.querySelector('.dash-wrap')||v, plain=el===v;
+    const r=el.getBoundingClientRect(); if(!r.width||!r.height)return;
+    (el.getAnimations?el.getAnimations():[]).forEach(a=>{ if(a.id==='hx-open')a.cancel(); });
+    const open='inset(0 0 0 0)';
+    let frames, dur;
+    if(travel){
+      const vert=hxDockVertical(), d=travel>0?1:-1;
+      const from=vert?(d>0?'inset(100% 0 0 0)':'inset(0 0 100% 0)'):(d>0?'inset(0 0 0 100%)':'inset(0 100% 0 0)');
+      const shift=plain?null:(vert?`translateY(${d*26}px)`:`translateX(${d*26}px)`);
+      dur=300;
+      frames=[{opacity:0.2,clipPath:from},{opacity:1,clipPath:open}];
+      if(shift){ frames[0].transform=shift; frames[1].transform='none'; }
+    }else{
+      const fresh=hxOrigin&&performance.now()-hxOrigin.t<900;
+      const o=fresh?hxOrigin:{x:r.left+r.width/2,y:r.top+Math.min(r.height/2,240)};
+      const ox=Math.max(0,Math.min(r.width,o.x-r.left)), oy=Math.max(0,Math.min(r.height,o.y-r.top));
+      const pct=n=>(n*100).toFixed(2)+'%';
+      const tp=pct(oy/r.height), bt=pct(1-oy/r.height), lf=pct(ox/r.width), rt=pct(1-ox/r.width);
+      const line=`inset(calc(${tp} - 1px) 0 calc(${bt} - 1px) 0)`, dot=`inset(calc(${tp} - 1px) ${rt} calc(${bt} - 1px) ${lf})`;
+      if(plain||!hxRich()){
+        dur=380;
+        frames=[{opacity:0,clipPath:dot},{opacity:1,clipPath:line,offset:0.34},{opacity:1,clipPath:open}];
+      }else{
+        dur=480;
+        el.style.transformOrigin=`${ox}px ${oy}px`;
+        frames=[
+          {opacity:0,transform:'perspective(1600px) rotateX(4deg) scale(0.92)',clipPath:dot,filter:'brightness(2.6) saturate(0.3)'},
+          {opacity:1,transform:'perspective(1600px) rotateX(2deg) scale(0.97)',clipPath:line,filter:'brightness(2) saturate(0.5)',offset:0.32},
+          {opacity:1,transform:'none',clipPath:open,filter:'brightness(1.25)',offset:0.8},
+          {opacity:1,transform:'none',clipPath:open,filter:'none'},
+        ];
+      }
+      if(fresh)hxBeam({x:o.x,y:o.y},{x:r.left+r.width/2,y:r.top+Math.min(r.height/2,240)});
+    }
+    const an=el.animate(frames,{duration:dur,easing:travel?'cubic-bezier(0.2,0.8,0.2,1)':HX_EASE}); an.id='hx-open';
+    an.finished.then(()=>{ el.style.transformOrigin=''; },()=>{});
+  }
+
+  // ── Command dock + tab rail (sci-fi skin navigation) ──
+  // Derived from what is on screen (the active view, the rendered tabs); it
+  // never writes app state. Destinations are plain hash links.
+  const HX_DOCK_ORDER={servers:0,keys:0,screens:1,term:1,chat:3,analytics:4};
+  let hxViewNow=null, hxTermEnterT=0, hxRailPrev=null;
+  function hxDockVertical(){ const d=$('hxDock'); return !!d&&getComputedStyle(d).flexDirection==='column'; }
+  function hxSpark(from,to,vertical){
+    const sp=document.createElement('i'); sp.className='hx-spark'+(vertical?' v':'');
+    sp.style.left=from.x+'px'; sp.style.top=from.y+'px';
+    document.body.appendChild(sp);
+    const done=()=>sp.remove();
+    sp.animate([
+      {transform:'translate(0,0)',opacity:0},
+      {opacity:1,offset:0.2},
+      {transform:`translate(${to.x-from.x}px,${to.y-from.y}px)`,opacity:0},
+    ],{duration:360,easing:'cubic-bezier(0.3,0,0.2,1)'}).finished.then(done,done);
+  }
+  // Move a selector (dock reticle / rail cell) onto its target element.
+  function hxPlace(sel,target,box,animate){
+    if(!target||termiSkin.ui!=='scifi'||!target.offsetParent){ sel.classList.remove('on'); sel._at=null; return; }
+    const at=`${box.x}|${box.y}|${box.w}|${box.h}`;
+    if(sel._at===at){ sel.classList.add('on'); return; }
+    const first=!sel._at, move=animate&&!first&&hxOn();
+    sel._at=at;
+    if(!move){ sel.classList.add('no-anim'); requestAnimationFrame(()=>requestAnimationFrame(()=>sel.classList.remove('no-anim'))); }
+    sel.style.setProperty('--x',box.x+'px'); sel.style.setProperty('--y',box.y+'px');
+    sel.style.setProperty('--w',box.w+'px'); sel.style.setProperty('--h',box.h+'px');
+    sel.classList.add('on');
+    if(move){
+      sel.classList.remove('warp'); void sel.offsetWidth; sel.classList.add('warp');
+      clearTimeout(sel._warpT); sel._warpT=setTimeout(()=>sel.classList.remove('warp'),480);
+    }
+    return move;
+  }
+  function hxSyncDock(animate){
+    const dock=$('hxDock'); if(!dock)return;
+    const act=document.querySelector('#app > .view.active');
+    const view=act?act.id.replace('view-',''):'servers';
+    $('app').dataset.hxView=view;
+    dock.querySelector('[data-dock="screens"]').setAttribute('href',srvHash(curServer,'screens'));
+    dock.querySelector('[data-dock="chat"]').setAttribute('href',srvHash(curServer,'chat'));
+    const key=view==='keys'?'servers':view==='term'?'screens':view;
+    let target=null;
+    dock.querySelectorAll('[data-dock]').forEach(a=>{
+      const on=a.dataset.dock===key; a.classList.toggle('active',on);
+      if(on){ a.setAttribute('aria-current','page'); target=a; } else a.removeAttribute('aria-current');
+    });
+    const sel=dock.querySelector('.hx-dock-sel');
+    const old=sel._at&&sel.classList.contains('on')?sel.getBoundingClientRect():null;
+    const moved=hxPlace(sel,target,target?{x:target.offsetLeft,y:target.offsetTop,w:target.offsetWidth,h:target.offsetHeight}:null,animate);
+    if(moved&&old){
+      target.classList.add('hx-ignite'); setTimeout(()=>target.classList.remove('hx-ignite'),450);
+      // the pulse runs the conduit ahead of the halo
+      const t=target.getBoundingClientRect(), d=dock.getBoundingClientRect();
+      if(hxDockVertical()){ const x=d.left+d.width/2; hxSpark({x,y:old.top+old.height/2},{x,y:t.top+t.height/2},true); }
+      else hxSpark({x:old.left+old.width/2,y:d.top+4},{x:t.left+t.width/2,y:d.top+4},false);
+    }
+  }
+  // Terminal changes channel: the pane wipes in from the side the tab is on.
+  function hxChannelWipe(dir){
+    const c=$('screenTermContainer'); if(!hxOn()||!c.animate)return;
+    const r=c.getBoundingClientRect(); if(!r.width)return;
+    c.animate([
+      {clipPath:dir>0?'inset(0 0 0 100%)':'inset(0 100% 0 0)',opacity:0.35},
+      {clipPath:'inset(0 0 0 0)',opacity:1},
+    ],{duration:280,easing:'cubic-bezier(0.2,0.8,0.2,1)'});
+    const b=document.createElement('i'); b.className='hx-wipe';
+    b.style.cssText=`left:${r.left}px;top:${r.top}px;height:${r.height}px`;
+    document.body.appendChild(b);
+    const done=()=>b.remove();
+    b.animate([
+      {transform:`translateX(${dir>0?r.width:0}px)`,opacity:1},
+      {transform:`translateX(${dir>0?0:r.width}px)`,opacity:0.2},
+    ],{duration:280,easing:'cubic-bezier(0.2,0.8,0.2,1)'}).finished.then(done,done);
+  }
+  function hxSyncRail(animate){
+    const bar=$('termTabbar'), wrap=$('termTabs'), layer=bar.querySelector('.hx-rail-layer'), sel=layer.firstElementChild;
+    if(termiSkin.ui!=='scifi'||!bar.offsetParent){ sel.classList.remove('on'); sel._at=null; return false; }
+    layer.style.setProperty('--l',wrap.offsetLeft+'px'); layer.style.setProperty('--t',wrap.offsetTop+'px');
+    layer.style.setProperty('--lw',wrap.clientWidth+'px'); layer.style.setProperty('--lh',wrap.offsetHeight+'px');
+    const act=wrap.querySelector('.stv-tab.active');
+    // the halo is wider than the node so its glow spills onto the conduit either side
+    return hxPlace(sel,act,act?{x:act.offsetLeft-wrap.scrollLeft-18,y:0,w:act.offsetWidth+36,h:wrap.offsetHeight}:null,animate);
+  }
+  function hxRailChanged(){
+    const wrap=$('termTabs'), tabs=[...wrap.children], idx=tabs.findIndex(t=>t.classList.contains('active'));
+    const now=idx<0?null:{idx,href:tabs[idx].getAttribute('href')};
+    const prev=hxRailPrev; hxRailPrev=now;
+    const sel=$('termTabbar').querySelector('.hx-rail-sel');
+    const old=sel._at&&sel.classList.contains('on')?sel.getBoundingClientRect():null;
+    const moved=hxSyncRail(true);
+    const switched=now&&prev&&now.href!==prev.href;
+    if(switched&&hxOn()){
+      const t=tabs[idx]; t.classList.add('hx-ignite'); setTimeout(()=>t.classList.remove('hx-ignite'),450);
+      if(moved&&old){ const r=t.getBoundingClientRect(), y=r.top+r.height/2; hxSpark({x:old.left+old.width/2,y},{x:r.left+r.width/2,y},false); }
+      // a switch between tabs while already in the terminal → channel change
+      if(hxViewNow==='term'&&performance.now()-hxTermEnterT>400)hxChannelWipe(now.idx>=prev.idx?1:-1);
+    }
+  }
+
+  // In the sci-fi skin the tab conduit has no row of its own: it sits in the
+  // terminal's top bar where the session name was. Classic gets it back.
+  function hxPlaceTabbar(){
+    const bar=$('termTabbar'), head=document.querySelector('#view-term .stv-header'), view=$('view-term');
+    const want=termiSkin.ui==='scifi'?head:view;
+    if(bar.parentNode===want)return;
+    if(want===head)head.insertBefore(bar,$('termStatus')); else view.appendChild(bar);
+  }
+  function hxSyncNav(animate){ hxSyncDock(animate); hxSyncRail(animate); }
+
+  // ── Signal layer (sci-fi skin: state, telemetry, actions, sound) ──
+  // Presentation only, like the rest of the skin: it watches what the app
+  // already renders (the reconnect banner, the latency readout, the active
+  // view) and never writes app state.
+  function hxRgb(){ return getComputedStyle(document.documentElement).getPropertyValue('--hx-rgb').trim()||'82 217 255'; }
+  const hxDrop=el=>()=>el.remove();
+
+  // Interface sound: off unless switched on in the menu (per device).
+  let hxAudio=null, hxSfxOn=false;
+  try{ hxSfxOn=localStorage.getItem('termi_sfx')==='on'; }catch(_){}
+  function hxTone(f0,f1,dur,type,vol,at){
+    const c=hxAudio, t=c.currentTime+(at||0), o=c.createOscillator(), g=c.createGain();
+    o.type=type; o.frequency.setValueAtTime(f0,t);
+    if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+dur+0.02);
+  }
+  function hxSfx(name){
+    if(!hxSfxOn||termiSkin.ui!=='scifi')return;
+    try{
+      if(!hxAudio)hxAudio=new (window.AudioContext||window.webkitAudioContext)();
+      if(hxAudio.state==='suspended')hxAudio.resume();
+      if(name==='tap')hxTone(1500,1500,0.03,'square',0.02);
+      else if(name==='nav')hxTone(420,1260,0.13,'sine',0.05);
+      else if(name==='send')hxTone(880,2640,0.1,'triangle',0.05);
+      else if(name==='ok'){ hxTone(660,660,0.09,'sine',0.06); hxTone(990,990,0.14,'sine',0.06,0.09); }
+      else if(name==='alert'){ hxTone(196,196,0.16,'sawtooth',0.05); hxTone(196,196,0.16,'sawtooth',0.05,0.22); }
+    }catch(_){}
+  }
+  function setSfx(v){
+    if(v!=='on'&&v!=='off')return;
+    try{ localStorage.setItem('termi_sfx',v); }catch(_){}
+    hxSfxOn=v==='on'; syncSkinUi();
+    haptic('light'); hxSfx('ok'); showToast('interface sound: '+v);
+  }
+
+  // A press discharges through the control that was hit.
+  function hxPress(el){
+    if(!el.animate)return;
+    el.animate([{backgroundColor:`rgb(${hxRgb()} / 0.5)`,color:'#fff'},{}],{duration:300,easing:'ease-out'});
+  }
+  // Signal tear: a few frames of slip, for errors and a lost link.
+  function hxGlitch(el){
+    if(!el||!el.animate||!hxOn())return;
+    el.animate([
+      {transform:'none',clipPath:'inset(0 0 0 0)'},
+      {transform:'translate(-6px,1px) skewX(-4deg)',clipPath:'inset(12% 0 58% 0)'},
+      {transform:'translate(5px,-1px)',clipPath:'inset(62% 0 8% 0)'},
+      {transform:'translate(-3px,0) skewX(3deg)',clipPath:'inset(30% 0 36% 0)'},
+      {transform:'translate(3px,1px)',clipPath:'inset(0 0 0 0)'},
+      {transform:'translate(-1px,0)',clipPath:'inset(0 0 0 0)'},
+      {transform:'none',clipPath:'inset(0 0 0 0)'},
+    ],{duration:420,easing:'steps(6,end)'});
+  }
+  // A bar of light crosses the screen when the link state flips.
+  function hxSweep(){
+    if(!hxOn())return;
+    const s=document.createElement('i'); s.className='hx-sweep';
+    document.body.appendChild(s);
+    const done=hxDrop(s);
+    s.animate([{transform:'translateY(-100%)'},{transform:'translateY(100vh)'}],{duration:620,easing:'cubic-bezier(0.4,0,0.2,1)'}).finished.then(done,done);
+  }
+  // Send: a line of light runs the input bar toward the terminal / agent.
+  function hxTransmit(bar){
+    hxSfx('send');
+    if(!hxOn()||!bar)return;
+    const r=bar.getBoundingClientRect(); if(!r.width)return;
+    const l=document.createElement('i'); l.className='hx-tx';
+    l.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+    document.body.appendChild(l);
+    const done=hxDrop(l);
+    l.animate([
+      {transform:'scaleX(0)',opacity:1},
+      {transform:'scaleX(1)',opacity:1,offset:0.6},
+      {transform:'scaleX(1)',opacity:0},
+    ],{duration:380,easing:'cubic-bezier(0.2,0.8,0.2,1)'}).finished.then(done,done);
+  }
+
+  // Link state → palette. The banner is the app's own "socket is down" flag.
+  // A drop has to last a moment before the alert shows, so resuming a
+  // backgrounded phone doesn't flash red.
+  function hxLinkWatch(){
+    const b=$('reconnectBanner'), d=document.documentElement;
+    let downT=0, restT=0;
+    const set=st=>{ if(st)d.dataset.hxLink=st; else delete d.dataset.hxLink; };
+    new MutationObserver(()=>{
+      if(b.classList.contains('visible')){
+        if(downT||d.dataset.hxLink==='down')return;
+        downT=setTimeout(()=>{
+          downT=0; if(!b.classList.contains('visible'))return;
+          clearTimeout(restT); set('down'); hxSweep(); hxSfx('alert');
+          hxGlitch(document.querySelector('#app > .header')); hxGlitch($('hxDock'));
+          hxGlitch(document.querySelector('#app > .view.active > .dash-wrap'));
+        },1200);
+      }else{
+        clearTimeout(downT); downT=0;
+        if(d.dataset.hxLink!=='down')return;
+        set('restored'); hxSweep(); hxSfx('ok');
+        restT=setTimeout(()=>set(null),1400);
+      }
+    }).observe(b,{attributes:true,attributeFilter:['class']});
+  }
+
+  // Header telemetry: the latency readout grows a trace; desktop gets a clock.
+  function hxTelemetryInit(){
+    const st=document.querySelector('.h-status'), lt=$('latencyText');
+    st.insertAdjacentHTML('beforeend','<svg class="hx-trace" viewBox="0 0 38 12" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,6 38,6"/></svg>');
+    const line=st.querySelector('.hx-trace polyline'), h=[];
+    new MutationObserver(()=>{
+      const m=/^(\d+)ms$/.exec(lt.textContent.trim()); if(!m)return;
+      h.push(+m[1]); if(h.length>20)h.shift();
+      if(h.length<2)return;
+      const max=Math.max(60,...h);
+      line.setAttribute('points',h.map((v,i)=>(i*38/(h.length-1)).toFixed(1)+','+(11-v/max*10).toFixed(1)).join(' '));
+    }).observe(lt,{childList:true,characterData:true,subtree:true});
+    const c=document.createElement('span'); c.className='hx-clock'; c.setAttribute('aria-hidden','true');
+    $('busySpinner').before(c);
+    const p=n=>String(n).padStart(2,'0');
+    const tick=()=>{
+      if(termiSkin.ui!=='scifi'||document.hidden)return;
+      const t=new Date(); c.textContent=p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds());
+    };
+    tick(); setInterval(tick,1000);
+  }
+
+  // Splash boot log: reads out the link coming up while the socket connects.
+  function hxBoot(){
+    const el=$('hxBoot'), sp=$('splash');
+    if(!el||termiSkin.ui!=='scifi'||sp.classList.contains('hidden')||sp.style.display==='none')return;
+    const rows=[['core','online'],['uplink',location.hostname||'local'],['handshake','sent'],['fleet','syncing']];
+    rows.forEach(([k,v],i)=>setTimeout(()=>{
+      if(sp.classList.contains('hidden'))return;
+      const r=document.createElement('div'), b=document.createElement('b');
+      r.textContent=k; b.textContent=v; r.appendChild(b); el.appendChild(r);
+    },i*(hxOn()?130:0)));
+  }
+
+  // Backdrop: pulses of light run the HUD grid and turn at its junctions.
+  // Full tier only; parked while the tab is hidden or a terminal is open.
+  function hxAmbientInit(){
+    const cv=document.createElement('canvas'); cv.id='hxAmbient'; cv.setAttribute('aria-hidden','true');
+    document.body.prepend(cv);
+    const cx=cv.getContext('2d'); if(!cx)return;
+    const G=28, MAX=7, TRAIL=18;
+    let W=0, H=0, pulses=[], last=0, spawnAt=0, raf=0, rgb='82 217 255', rgbAt=0;
+    const size=()=>{
+      const dpr=Math.min(2,window.devicePixelRatio||1);
+      W=window.innerWidth; H=window.innerHeight;
+      cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cx.setTransform(dpr,0,0,dpr,0,0);
+    };
+    const active=()=>hxRich()&&!document.hidden&&hxViewNow!=='term';
+    const spawn=()=>{
+      const horiz=Math.random()<0.5, dir=Math.random()<0.5?1:-1;
+      pulses.push(horiz
+        ?{x:dir>0?-8:W+8,y:Math.floor(Math.random()*H/G)*G+0.5,dx:dir,dy:0,sp:110+Math.random()*170,trail:[]}
+        :{x:Math.floor(Math.random()*W/G)*G+0.5,y:dir>0?-8:H+8,dx:0,dy:dir,sp:110+Math.random()*170,trail:[]});
+    };
+    const frame=now=>{
+      raf=0;
+      if(!active()){ cx.clearRect(0,0,W,H); pulses=[]; last=0; return; }
+      raf=requestAnimationFrame(frame);
+      if(now-last<32)return;                       // ~30fps is plenty for this
+      const dt=last?Math.min(0.05,(now-last)/1000):0.016; last=now;
+      if(now-rgbAt>500){ rgb=hxRgb(); rgbAt=now; }
+      if(now>spawnAt&&pulses.length<MAX){ spawn(); spawnAt=now+300+Math.random()*700; }
+      cx.clearRect(0,0,W,H); cx.lineWidth=1;
+      pulses=pulses.filter(p=>{
+        const step=p.sp*dt, along=p.dx?p.x:p.y, sign=p.dx||p.dy, next=along+sign*step;
+        // crossed a grid junction this frame → sometimes turn there
+        const cell=sign>0?Math.floor(next/G):Math.ceil(next/G), junction=cell*G+0.5;
+        const crossed=sign>0?(along<junction&&next>=junction):(along>junction&&next<=junction);
+        if(crossed&&Math.random()<0.2){
+          if(p.dx){ p.x=junction; p.dx=0; p.dy=Math.random()<0.5?1:-1; }
+          else{ p.y=junction; p.dy=0; p.dx=Math.random()<0.5?1:-1; }
+        }else if(p.dx)p.x=next; else p.y=next;
+        p.trail.push(p.x,p.y); if(p.trail.length>TRAIL*2)p.trail.splice(0,2);
+        const n=p.trail.length/2;
+        for(let i=1;i<n;i++){
+          cx.strokeStyle=`rgb(${rgb} / ${(i/n*0.55).toFixed(3)})`;
+          cx.beginPath(); cx.moveTo(p.trail[i*2-2],p.trail[i*2-1]); cx.lineTo(p.trail[i*2],p.trail[i*2+1]); cx.stroke();
+        }
+        cx.fillStyle=`rgb(${rgb} / 0.95)`; cx.fillRect(p.x-1.5,p.y-1.5,3,3);
+        return p.x>-60&&p.x<W+60&&p.y>-60&&p.y<H+60;
+      });
+    };
+    const kick=()=>{ if(!raf&&active())raf=requestAnimationFrame(frame); };
+    size(); window.addEventListener('resize',size);
+    document.addEventListener('visibilitychange',kick);
+    setInterval(kick,1000); kick();
+  }
+
+  function hxSignalInit(){
+    hxLinkWatch(); hxTelemetryInit(); hxBoot(); hxAmbientInit();
+    // sends transmit
+    $('sendBtn').addEventListener('click',()=>hxTransmit($('mainInputArea')));
+    $('input').addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.target.value.trim()&&!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))hxTransmit($('mainInputArea'));
+    });
+    $('termInputForm').addEventListener('submit',()=>hxTransmit($('termInputForm')));
+    // a refused token tears the card
+    const err=$('authError');
+    new MutationObserver(()=>{
+      if(!err.textContent.trim())return;
+      hxGlitch(document.querySelector('.auth-card')); hxSfx('alert');
+    }).observe(err,{childList:true,characterData:true,subtree:true});
+    // holo panels: a glow follows the pointer and the panel leans toward it
+    let hot=null, ev=null, moveRaf=0;
+    const clear=el=>['--mx','--my','--rx','--ry'].forEach(p=>el.style.removeProperty(p));
+    document.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='mouse'||!hxOn())return;
+      ev=e; if(moveRaf)return;
+      moveRaf=requestAnimationFrame(()=>{
+        moveRaf=0;
+        const t=ev.target, el=t&&t.closest?t.closest('.srv-card,.an-card,.stat,.dash-summary,.welcome-badge'):null;
+        if(hot&&hot!==el)clear(hot);
+        hot=el; if(!el)return;
+        const r=el.getBoundingClientRect(), x=ev.clientX-r.left, y=ev.clientY-r.top;
+        el.style.setProperty('--mx',x.toFixed(0)+'px'); el.style.setProperty('--my',y.toFixed(0)+'px');
+        el.style.setProperty('--ry',((x/r.width-0.5)*5).toFixed(2)+'deg');
+        el.style.setProperty('--rx',((0.5-y/r.height)*5).toFixed(2)+'deg');
+      });
+    },{passive:true});
+  }
+
+  function initSkin(){
+    document.querySelectorAll('.h-logo,.splash-icon,.auth-icon,.hx-core-hex').forEach(el=>el.insertAdjacentHTML('beforeend',HX_REACTOR));
+    applyAccent(); syncSkinUi();
+    // Remember where the user last pointed; acknowledge taps on controls.
+    document.addEventListener('pointerdown',e=>{
+      if(!hxOn())return;
+      const t=e.target.closest?e.target:null;
+      hxOrigin={x:e.clientX,y:e.clientY,t:performance.now(),nav:!!(t&&t.closest('.hx-dock,.header'))};
+      const hit=t&&t.closest('a,button,.srv-card,.h-status,.theme-dot');
+      if(hit&&!t.closest('.xterm')){
+        hxPing(e.clientX,e.clientY); hxSfx('tap');
+        const ctl=t.closest('a,button');
+        if(ctl&&!ctl.matches('.hx-dock-i,.h-logo,.h-word,.srv-chip'))hxPress(ctl);
+      }
+    },{capture:true,passive:true});
+    // A view becoming active plays its entrance and moves the dock reticle.
+    const seen=new WeakMap();
+    const act0=document.querySelector('#app > .view.active'); hxViewNow=act0?act0.id.replace('view-',''):null;
+    const mo=new MutationObserver(list=>list.forEach(m=>{
+      const v=m.target, on=v.classList.contains('active'), was=!!seen.get(v);
+      seen.set(v,on);
+      if(!on||was)return;
+      const from=hxViewNow, to=v.id.replace('view-',''); hxViewNow=to;
+      if(to==='term')hxTermEnterT=performance.now();
+      hxSyncDock(true); hxSfx('nav');
+      if(!hxOn())return;
+      v.classList.add('hx-enter');
+      clearTimeout(v._hxT); v._hxT=setTimeout(()=>v.classList.remove('hx-enter'),1000);
+      // Tapped something in the page → it opens from there; otherwise travel.
+      const tapped=hxOrigin&&performance.now()-hxOrigin.t<900&&!hxOrigin.nav;
+      const a=HX_DOCK_ORDER[from], b=HX_DOCK_ORDER[to];
+      hxOpenView(v,tapped||a==null||a===b?0:(b>a?1:-1));
+      hxDecode(v.querySelector('.dash-title'));
+    }));
+    document.querySelectorAll('#app > .view').forEach(v=>{ seen.set(v,v.classList.contains('active')); mo.observe(v,{attributes:true,attributeFilter:['class']}); });
+    document.querySelectorAll('.stat-n').forEach(hxWatchReadout);
+    // The tab rail follows whatever renderTabs() drew.
+    new MutationObserver(hxRailChanged).observe($('termTabs'),{childList:true});
+    $('termTabs').addEventListener('scroll',()=>hxSyncRail(false),{passive:true});
+    if(typeof ResizeObserver!=='undefined'){
+      const ro=new ResizeObserver(()=>hxSyncNav(false));
+      ro.observe($('hxDock')); ro.observe($('termTabbar'));
+    }
+    window.addEventListener('resize',()=>hxSyncNav(false));
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>hxSyncNav(false));
+    hxPlaceTabbar();
+    // Phone top bar: kbd / full / notify live behind one overflow node.
+    const actsBtn=$('hxActsBtn'), termHead=actsBtn.parentNode;
+    actsBtn.addEventListener('click',()=>{ actsBtn.setAttribute('aria-expanded',String(termHead.classList.toggle('acts-open'))); });
+    document.addEventListener('click',e=>{
+      if(e.target.closest&&e.target.closest('#hxActsBtn'))return;
+      if(termHead.classList.contains('acts-open')){ termHead.classList.remove('acts-open'); actsBtn.setAttribute('aria-expanded','false'); }
+    });
+    hxSyncNav(false); hxRailChanged();
+    hxSignalInit();
+    // "auto" effects follow the OS reduced-motion setting live.
+    try{ window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>{ termiSkin.set('termi_fx',termiSkin.fx); }); }catch(_){}
   }
 
   // ── Copy from the terminal ──────────────────────────
@@ -3819,7 +5571,7 @@
     setupScrollLock();
     setupLongPress();
     setupDoubleTapRetry();
-    if(currentTheme!=='indigo')setTheme(currentTheme);
+    initSkin();
     setTimeout(()=>{if(!connected&&$('splash').style.display!=='none'){hideSplash();if(!token)$('auth').style.display='flex';}},5000);
   });
 
