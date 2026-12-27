@@ -1,55 +1,31 @@
-# termi
+<div align="center">
 
-**Your whole server fleet — from any browser.** termi is a mobile-first dashboard that lets you manage many servers over SSH from one UI: watch and drive their `screen` sessions in a real terminal, chat with a coding agent (Cursor / Claude Code / opencode) on each box, and keep an eye on load, disk, and uptime across the fleet. Runs as a PWA, so you can install it to your phone's home screen.
+# `t_` termi
 
-![node](https://img.shields.io/badge/node-20+-6e72f0?style=flat-square&labelColor=0a0a0c)
-![license](https://img.shields.io/badge/license-MIT-6e72f0?style=flat-square&labelColor=0a0a0c)
+### Your whole server fleet, from any browser.
 
----
+A mobile-first dashboard for running many servers over SSH from one place:<br>
+real terminals, a coding agent on every box, and live fleet health. Installs to your phone as a PWA.
 
-## What it does
+![node](https://img.shields.io/badge/node-20+-52d9ff?style=flat-square&labelColor=0a0a0c)
+![pwa](https://img.shields.io/badge/PWA-installable-52d9ff?style=flat-square&labelColor=0a0a0c)
+![backends](https://img.shields.io/badge/sessions-tmux%20%7C%20screen-52d9ff?style=flat-square&labelColor=0a0a0c)
+![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Cursor%20%7C%20opencode-52d9ff?style=flat-square&labelColor=0a0a0c)
+![license](https://img.shields.io/badge/license-MIT-52d9ff?style=flat-square&labelColor=0a0a0c)
 
-- **Fleet dashboard** — every server you manage on one screen, each with a live status dot, running-session chips, and CPU/memory context. Search across the fleet; tap a card to jump in.
-- **Real terminals over SSH** — attach to any `screen` **or `tmux`** session on any server from the browser. Full xterm terminal with a mobile key bar (arrows, tab, ^C, esc, scrollback), split panes, and a full-screen mode. Create and rename sessions from the UI.
-- **screen *and* tmux, chosen per session** — termi detects which multiplexer owns a session and drives each one natively, so your existing `screen` sessions keep working untouched. **New** sessions default to `tmux`, which carries 24-bit truecolor through intact — colored CLIs and agents look right instead of washed out (GNU screen 4.x downconverts truecolor to a dim 16-color approximation). Falls back to `screen` on boxes without tmux. termi's tmux runs on its own private socket (`tmux -L termi`), so it never touches a tmux server you run yourself.
-- **Agent chat per server** — talk to Cursor Agent CLI, Claude Code, or opencode running *on that box*, with conversation context kept separately per server.
-- **Full-screen apps** — opencode, vim, htop and friends fit your display. The `screen` window is sized to *your* terminal even when a laptop or termi's own notification watcher is attached to the same session; plain `screen -A` gives up as soon as a window has two displays, so termi sets the window size explicitly.
-- **Direct terminal (full-screen fidelity)** — the **⚡ opencode** button runs a full-screen TUI (opencode, vim, htop…) with the *alternate screen* and mouse passed through, exactly like a local terminal, in its own persistent `tmux` session. A normal attach (either backend) deliberately strips the alternate screen so xterm.js keeps mobile-friendly scrollback, so this button is the way to use apps that take over the whole screen. Extra apps go in `TERMI_DIRECT_APPS`. (Truecolor itself no longer needs this button — any `tmux`-backed session renders 24-bit color in the normal terminal view too.)
-- **Analytics & uptime** — a dedicated page with CPU load, memory, disk, and system uptime per server, continuous uptime-% tracking, and a downtime incident timeline.
-- **One hub, many boxes** — termi runs on a single "hub" server and connects out to the rest over SSH. Target servers need nothing installed beyond `sshd` + `screen` or `tmux` (at least one, usually already present).
-- **Secure by design** — SSH keys and passwords are encrypted at rest (AES-256-GCM); host keys are pinned on first connect (TOFU). Put it behind Cloudflare Access for email/Google-gated HTTPS.
-- **Automation-friendly** — every view has its own URL and all controls are real labelled links/buttons/inputs, so browser agents and assistive tech can drive it reliably.
+[Quick start](#-quick-start) · [Features](#-features) · [How it works](#-how-it-works) · [Security](#-remote-access--security) · [Configuration](#-configuration)
 
----
+<br>
 
-## How it works
+<img src="docs/screenshots/scifi-desktop.png" alt="termi analytics view in the sci-fi skin, desktop" width="74%">
+&nbsp;
+<img src="docs/screenshots/scifi-phone.png" alt="termi analytics view in the sci-fi skin, phone" width="21.5%">
 
-```
-  phone / laptop                     hub server                    your fleet
- ┌──────────────┐   HTTPS   ┌─────────────────────────┐   SSH   ┌──────────────┐
- │  termi PWA   │◀────────▶│  termi (Node + Express)  │◀──────▶│  server A     │
- │ (any browser)│  (WSS)    │  • server/key registry   │         │  sshd + screen│
- └──────────────┘           │  • ssh2 connection pool  │◀──────▶│  server B     │
-   Cloudflare Access        │  • node-pty (local box)  │         └──────────────┘
-   (email / Google)         └─────────────────────────┘              …
-```
+</div>
 
-Browsers can't open raw SSH, so the SSH happens on the hub. The hub holds your server list and keys (encrypted), opens a pooled SSH connection per target, and streams `screen -x` / commands back over WebSocket. The hub's *own* box is always available as **"this server"** (via `node-pty`, no SSH needed).
+<br>
 
-Because the hub holds credentials to your whole fleet, **run it behind Cloudflare Access** (or an equivalent gate) and never expose it raw.
-
----
-
-## Requirements
-
-- A Linux server to act as the hub (any small VPS — Hetzner, DigitalOcean, etc.)
-- Node.js 20+ (the deploy script installs it if missing)
-- `screen` and/or `tmux` on every box you want to manage (at least one; both usually present). New sessions prefer `tmux` for truecolor.
-- Optional: Cursor Agent CLI, Claude Code, and/or opencode on any box where you want the **chat** tab
-
----
-
-## Quick start
+## ⚡ Quick start
 
 ```bash
 git clone https://github.com/arshadkazmi42/termi.git
@@ -57,86 +33,226 @@ cd termi
 bash deploy.sh
 ```
 
-`deploy.sh` detects your OS/arch and installs everything (Node, PM2, screen, build tools, and optionally cloudflared), then starts termi under PM2. It will ask:
+`deploy.sh` detects your OS and architecture, installs what is missing (Node, PM2, screen, build tools, optionally cloudflared) and starts termi under PM2. It asks four things:
 
 | Prompt | Example |
-|--------|---------|
+| --- | --- |
 | Work directory for the agent | `/root/workspace` |
-| Auth token (protects the UI) | a long random string |
+| Auth token | a long random string |
 | Port | `3619` |
 | Remote access | Tailscale / Cloudflare / none |
 
-Then open `http://YOUR-SERVER-IP:3619`, enter your token, and you're on the dashboard.
+Open `http://YOUR-SERVER-IP:3619`, enter the token, and you are on the dashboard.
 
-> **Set a strong `AUTH_TOKEN`.** It's both the login gate *and* the key that encrypts your stored SSH secrets.
+> [!IMPORTANT]
+> Choose a strong `AUTH_TOKEN`. It is the login gate **and** the key that encrypts your stored SSH secrets.
 
----
+## ✨ Features
 
-## Adding servers
+<table>
+<tr>
+<td width="50%" valign="top">
 
-On the dashboard, tap **+ add server**:
+### 🛰️ Fleet dashboard
+Every server on one screen, each with a live status dot, session chips and load. Search the fleet, tap a card to jump in.
 
-- **Name, host/IP, user, port** — the SSH connection details.
-- **Authentication** — either:
-  - **SSH key** — pick a stored key or paste a new private key (with an optional passphrase). Keys live on the **SSH keys** page (`#/keys`) where you can add, rename, re-passphrase, or delete them.
-  - **Password** — stored encrypted, used directly and for keyboard-interactive prompts.
+</td>
+<td width="50%" valign="top">
 
-Nothing is copied to the target server — it already trusts your key (or password). termi stores the credential encrypted on the hub and connects out. Empty servers auto-provision a `"<name>.terminal"` screen session so there's always a shell to open.
+### 🖥️ Real terminals over SSH
+A full xterm attached to any `tmux` or `screen` session. Mobile key bar, scrollback history, split panes, full-screen mode.
 
----
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-## Usage
+### 🤖 Agent chat per server
+Talk to Claude Code, Cursor Agent or opencode running *on that box*. Each server keeps its own conversation.
 
-- **Dashboard** (`#/servers`) — the fleet. Status dots, session chips, search, add/edit/remove. "this server" is the hub itself.
-- **Screens** (`#/srv/<id>/screens`) — a server's `screen` sessions. Tap to open a terminal; **+ new screen** to create; **✎** to rename.
-- **Terminal** — full xterm attached via `screen -A -x` (the session keeps running when you leave; `-A` sizes screen's window to *your* device, so lines wrap to the phone instead of being clipped at a laptop's width). Drag to scroll, mobile key bar, split panes (desktop), and a full-screen mode.
-  - **Select text**: long-press on the terminal, then drag; lifting your finger copies it (desktop: plain mouse drag). **copy** (key bar) copies the selection, or the whole visible screen. **hist** opens the session's scrollback (screen's `hardcopy -h`, raised to 10 000 lines) as plain selectable text — scroll, wrap, copy all — including everything printed while you were away.
-  - **🔔** (header) watches the session: the hub keeps its own display attached and sends a push notification when the output goes quiet — Claude finished, or is sitting on a permission prompt. Needs HTTPS; on iOS, add termi to the home screen first. Without push you still get an in-app toast + beep while the page is open.
-  - A laptop attached to the same session at the same time will see the phone-sized layout until it re-fits (`Ctrl-A F`).
-- **Chat** (`#/srv/<id>/chat`) — Cursor/Claude agent on that server, context kept per server via `--continue`.
-- **Analytics** (`#/analytics`) — fleet summary, per-server CPU/mem/disk/uptime, uptime %, and recent up/down incidents.
+</td>
+<td valign="top">
 
----
+### 📈 Analytics and uptime
+CPU, memory, disk and uptime per server, continuous uptime-% tracking and a timeline of downtime incidents.
 
-## Remote access & security
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔔 Idle notifications
+Watch a session and get a push when its output goes quiet: the agent finished, or is waiting on a permission prompt.
+
+</td>
+<td valign="top">
+
+### 📎 File transfer
+Attach files up to 100 MB to a session or chat, and download files up to 2 GB, streamed straight from the server.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔐 Secure by design
+SSH keys and passwords are encrypted at rest with AES-256-GCM. Host keys are pinned on first connect.
+
+</td>
+<td valign="top">
+
+### 🧩 Nothing to install on targets
+One hub connects out to the rest. Target servers need only `sshd` plus `tmux` or `screen`.
+
+</td>
+</tr>
+</table>
+
+Every view has its own URL and every control is a real labelled link, button or input, so browser agents and assistive tech can drive termi reliably.
+
+## 🎛️ Two skins
+
+termi ships with a quiet classic look and an opt-in sci-fi interface. Switch from the header menu (`⋯` → **Interface**).
+
+| Classic | Sci-fi |
+| :---: | :---: |
+| <img src="docs/screenshots/classic-desktop.png" alt="Classic skin"> | <img src="docs/screenshots/scifi-desktop.png" alt="Sci-fi skin"> |
+
+The sci-fi skin adds arc gauges, a live load trace, a latency readout and clock, a boot sequence, and a whole-UI colour shift to red when the link to the hub drops. Three menu settings shape it:
+
+| Setting | Options | What it does |
+| --- | --- | --- |
+| **Interface** | `classic` · `scifi` | Chooses the skin |
+| **Effects** | `auto` · `full` · `lite` | `auto` keeps ambient motion on desktop and only one-shot animations on touch devices. `lite` turns motion off |
+| **Interface sound** | `off` · `on` | Short tones for taps, navigation, send and alerts |
+
+The terminal itself is never overlaid: effects stop at the terminal view so text stays crisp.
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    A["📱 Phone / laptop<br/>termi PWA"] <-->|"HTTPS + WebSocket"| G["Cloudflare Access<br/>(email / Google)"]
+    G <--> H["Hub server<br/>Node + Express + socket.io"]
+    H <-->|"node-pty"| L["this server<br/>(the hub itself)"]
+    H <-->|"SSH"| S1["Server A<br/>sshd + tmux / screen"]
+    H <-->|"SSH"| S2["Server B<br/>sshd + tmux / screen"]
+```
+
+Browsers cannot open raw SSH, so the SSH happens on the hub. The hub holds your server list and encrypted keys, keeps a pooled SSH connection per target, and streams terminals and command output back over WebSocket. The hub's own box is always available as **this server**, with no SSH involved.
+
+> [!WARNING]
+> The hub holds credentials to your whole fleet. Run it behind Cloudflare Access or an equivalent gate, and never expose it raw.
+
+## 📋 Requirements
+
+- A Linux server to act as the hub. Any small VPS works.
+- Node.js 20+ (the deploy script installs it if missing).
+- `tmux` and/or `screen` on every box you manage.
+- Optional: Claude Code, Cursor Agent CLI and/or opencode on any box where you want the chat tab.
+
+## 🗂️ Using termi
+
+### Adding servers
+
+On the dashboard, tap **+ add server** and fill in name, host, user and port. Authenticate with either:
+
+- **SSH key**: pick a stored key or paste a new private key, with an optional passphrase. Manage keys on the **SSH keys** page (`#/keys`).
+- **Password**: stored encrypted, also used for keyboard-interactive prompts.
+
+Nothing is copied to the target. A server with no sessions gets a `"<name>.terminal"` session automatically, so there is always a shell to open.
+
+### Views
+
+| View | URL | What you do there |
+| --- | --- | --- |
+| **Dashboard** | `#/servers` | See the fleet, search, add, edit and remove servers |
+| **Sessions** | `#/srv/<id>/screens` | List a server's sessions, create with **+ new screen**, rename with **✎** |
+| **Terminal** | from a session | Work in a live session that keeps running when you leave |
+| **Chat** | `#/srv/<id>/chat` | Talk to the agent on that server |
+| **Analytics** | `#/analytics` | Fleet summary, per-server load, uptime % and recent incidents |
+
+### Terminal tips
+
+- **Select text**: long-press and drag on touch (plain mouse drag on desktop). Lifting your finger copies the selection.
+- **copy** in the key bar copies the selection, or the whole visible screen.
+- **hist** opens the session's scrollback (10 000 lines by default) as plain selectable text, including output printed while you were away.
+- **🔔** in the header watches the session and notifies you when it goes quiet. Push needs HTTPS; on iOS, add termi to the home screen first. Without push you still get an in-app toast and beep while the page is open.
+- **⚡ opencode** opens a direct terminal for full-screen apps. See below.
+
+<details>
+<summary><b>tmux and screen, chosen per session</b></summary>
+
+<br>
+
+termi detects which multiplexer owns a session and drives each one natively, so existing `screen` sessions keep working untouched.
+
+New sessions default to `tmux` because it carries 24-bit truecolor through intact. GNU screen 4.x downconverts truecolor to a dim 16-colour approximation, which makes coloured CLIs and agents look washed out. Boxes without tmux fall back to `screen`.
+
+termi's tmux runs on its own private socket (`tmux -L termi`), so it never touches a tmux server you run yourself.
+
+</details>
+
+<details>
+<summary><b>Full-screen apps and the direct terminal</b></summary>
+
+<br>
+
+A normal attach deliberately strips the *alternate screen* so xterm.js keeps mobile-friendly scrollback. Full-screen apps such as opencode, vim and htop still fit your display: termi sets the window size explicitly, because plain `screen -A` gives up as soon as a window has two displays attached.
+
+For apps that need to take over the whole screen, the **⚡ opencode** button runs them in a persistent `tmux` session with the alternate screen and mouse passed through, exactly like a local terminal. Add more apps with `TERMI_DIRECT_APPS`.
+
+</details>
+
+<details>
+<summary><b>Sharing a session with a laptop</b></summary>
+
+<br>
+
+A laptop attached to the same `screen` session at the same time sees the phone-sized layout until it re-fits with `Ctrl-A F`.
+
+</details>
+
+## 🔒 Remote access & security
 
 For access from anywhere, put the hub behind **Cloudflare Tunnel + Access**:
 
-1. Create a named tunnel pointing your subdomain (e.g. `termi.example.com`) at `http://localhost:<port>`, and run it (systemd or `cloudflared ... run`).
+1. Create a named tunnel pointing your subdomain (for example `termi.example.com`) at `http://localhost:<port>`, and run it.
 2. In **Cloudflare Zero Trust → Access → Applications**, add a self-hosted app for that subdomain.
-3. Add a policy: **Allow → Include → Emails →** your address. Pick a login method: **One-time PIN** (zero setup, emails a code) or **Google** (needs a Google OAuth client).
+3. Add a policy: **Allow → Include → Emails →** your address. Choose **One-time PIN** (no setup) or **Google** as the login method.
+4. Set `HOST=127.0.0.1` so `http://SERVER-IP:PORT` cannot bypass the gate.
 
-Now the URL is gated by your email before it ever reaches termi, and the auth token is a second layer. Security properties:
+The URL is then gated by your email before a request reaches termi, with the auth token as a second layer.
 
-- **Secrets encrypted at rest** — SSH private keys and passwords are AES-256-GCM encrypted with a key derived (scrypt) from `AUTH_TOKEN`. They're never sent back to the browser and never committed (`data/` is gitignored).
-- **Host-key pinning** — a server's SSH host key is pinned on first connect; a later mismatch is refused.
-- **No inbound ports on your fleet** — only the hub reaches them, over ordinary SSH.
+| Property | Detail |
+| --- | --- |
+| **Secrets encrypted at rest** | SSH private keys and passwords use AES-256-GCM with a key derived (scrypt) from `AUTH_TOKEN`. They are never sent back to the browser |
+| **Host-key pinning** | A server's SSH host key is pinned on first connect. A later mismatch is refused |
+| **No inbound ports on your fleet** | Only the hub reaches your servers, over ordinary SSH |
+| **Nothing sensitive in git** | `data/` is gitignored |
 
----
+## ⚙️ Configuration
 
-## Configuration
-
-Environment variables (written to the install dir's `.env` by `deploy.sh`):
+Environment variables, written to the install directory's `.env` by `deploy.sh`:
 
 | Variable | Default | Description |
-|----------|---------|-------------|
-| `AUTH_TOKEN` | `changeme` | UI login token **and** the encryption key for stored secrets |
+| --- | --- | --- |
+| `AUTH_TOKEN` | `changeme` | UI login token and the encryption key for stored secrets |
 | `PORT` | `3619` | Port to serve on |
-| `HOST` | *(all interfaces)* | Interface to listen on. Set `127.0.0.1` when termi sits behind Cloudflare Tunnel / a reverse proxy, otherwise `http://SERVER-IP:PORT` bypasses the gate |
+| `HOST` | all interfaces | Interface to listen on. Use `127.0.0.1` behind a tunnel or reverse proxy |
 | `WORK_DIR` | `/root/workspace` | Directory the local agent runs in |
-| `DATA_DIR` | `./data` | Where the encrypted registry, uptime history, push subscriptions and watch list are stored |
+| `DATA_DIR` | `./data` | Encrypted registry, uptime history, push subscriptions and watch list |
 | `NOTIFY_IDLE_MS` | `5000` | Quiet time after activity before a watched session notifies |
-| `SCREEN_SCROLLBACK` | `10000` | Scrollback lines termi asks screen to keep per session |
-| `OPENCODE_ARGS` | *(empty)* | Extra flags for `opencode run` in the chat tab, e.g. `--model anthropic/claude-sonnet-4-5` |
-| `TERMI_DIRECT_APPS` | `opencode` | Extra apps (comma-separated) the direct-terminal launcher may run, e.g. `lazygit,btop` |
-| `PUSH_SUBJECT` | `mailto:termi@localhost` | VAPID contact for Web Push (keys are generated into `DATA_DIR/vapid.json`) |
-| `CLAUDE_USER` | `termi` | Non-root user to run Claude Code as (when hub runs as root) |
+| `SCREEN_SCROLLBACK` | `10000` | Scrollback lines kept per session |
+| `OPENCODE_ARGS` | empty | Extra flags for `opencode run` in the chat tab |
+| `TERMI_DIRECT_APPS` | `opencode` | Comma-separated extra apps the direct terminal may run, e.g. `lazygit,btop` |
+| `PUSH_SUBJECT` | `mailto:termi@localhost` | VAPID contact for Web Push. Keys are generated into `DATA_DIR/vapid.json` |
+| `CLAUDE_USER` | `termi` | Non-root user to run Claude Code as when the hub runs as root |
 
-State lives in `DATA_DIR`: `registry.json` (servers + encrypted keys/passwords) and `uptime.json` (downtime history). Back these up if you care about your server list — they're intentionally not in git.
+> [!NOTE]
+> State lives in `DATA_DIR`: `registry.json` holds servers and encrypted credentials, `uptime.json` holds downtime history. Back them up; they are intentionally not in git.
 
----
-
-## Managing the service
+## 🛠️ Managing the service
 
 ```bash
 pm2 status
@@ -144,11 +260,9 @@ pm2 logs agent-ui
 pm2 restart agent-ui
 ```
 
-termi runs under PM2, auto-restarts on crash, and survives reboots.
+termi auto-restarts on crash and survives reboots.
 
----
-
-## Development
+## 🧪 Development
 
 ```bash
 npm install
@@ -156,21 +270,21 @@ AUTH_TOKEN=dev PORT=3619 node server.js   # http://localhost:3619
 npm test                                   # unit + integration tests
 ```
 
-Project layout:
-
 ```
-server.js          Express + socket.io server; screen/chat/analytics events
-lib/registry.js    server & SSH-key registry, encrypted at rest
-lib/remote.js      ssh2 connection pool, host-key pinning, exec/pty helpers
-lib/monitor.js     uptime / downtime tracker
-public/index.html  the entire PWA (dashboard, terminal, chat, analytics)
-public/sw.js       service worker
-deploy.sh          one-shot installer (Node, PM2, screen, cloudflared)
-tests/             node:test unit + integration suites
+server.js            Express + socket.io server: sessions, chat, analytics, file transfer
+lib/registry.js      server and SSH-key registry, encrypted at rest
+lib/remote.js        ssh2 connection pool, host-key pinning, exec/pty helpers
+lib/muxer.js         tmux / screen backend selection per session
+lib/screenctl.js     screen window sizing and control
+lib/termfilter.js    terminal stream filtering (alternate screen handling)
+lib/monitor.js       uptime and downtime tracker
+lib/notify.js        idle watcher and Web Push
+public/index.html    the entire PWA: dashboard, terminal, chat, analytics, both skins
+public/sw.js         service worker
+deploy.sh            one-shot installer (Node, PM2, screen, cloudflared)
+tests/               node:test unit and integration suites
 ```
 
----
-
-## License
+## 📄 License
 
 MIT
