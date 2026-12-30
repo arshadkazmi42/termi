@@ -108,6 +108,8 @@ One hub connects out to the rest. Target servers need only `sshd` plus `tmux` or
 </tr>
 </table>
 
+**Send to…** hands text from one session to another, across servers: a terminal selection or an agent reply is staged on the session or chat you pick, and goes only when you press send there. An optional source label tells the receiving agent the text came from another session.
+
 Every view has its own URL and every control is a real labelled link, button or input, so browser agents and assistive tech can drive termi reliably.
 
 ## 🎛️ Two skins
@@ -176,6 +178,7 @@ Nothing is copied to the target. A server with no sessions gets a `"<name>.termi
 
 - **Select text**: long-press and drag on touch (plain mouse drag on desktop). Lifting your finger copies the selection.
 - **copy** in the key bar copies the selection, or the whole visible screen.
+- **send to** in the key bar stages the selection, or the visible screen, on another session or agent chat on any server. Review or edit it there, then press send.
 - **hist** opens the session's scrollback (10 000 lines by default) as plain selectable text, including output printed while you were away.
 - **🔔** in the header watches the session and notifies you when it goes quiet. Push needs HTTPS; on iOS, add termi to the home screen first. Without push you still get an in-app toast and beep while the page is open.
 - **⚡ opencode** opens a direct terminal for full-screen apps. See below.

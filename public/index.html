@@ -853,6 +853,26 @@
   }
   .hist-btn.on { color: var(--green); border-color: var(--green); }
   .hist-btn:active { background: var(--green); color: var(--on-accent); }
+
+  /* Send to… — hand text from one session to another, staged, never auto-sent */
+  .cmd-output .copy-btn.fwd-btn { right: 54px; }
+  .fwd-text {
+    width: 100%; min-height: 84px; max-height: 26vh; resize: vertical; flex-shrink: 0;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; line-height: 1.45;
+  }
+  .fwd-text:focus { outline: none; border-color: var(--green); }
+  .fwd-opts { display: flex; align-items: center; gap: 8px; padding: 8px 2px 2px; flex-shrink: 0; }
+  .fwd-meta { flex: 1; min-width: 0; font-family: var(--mono); font-size: 10.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fwd-row-kind { font-family: var(--mono); font-size: 10px; color: var(--dim); flex-shrink: 0; }
+  .stv-stage {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px; flex-shrink: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .stv-stage[hidden] { display: none; }
+  .stv-stage .attach-chip { max-width: none; flex: 1; min-width: 0; cursor: pointer; border-color: var(--green); color: var(--text); text-align: left; }
+  .stv-stage-hint { font-family: var(--mono); font-size: 10px; color: var(--dim); flex-shrink: 0; }
+  #app.term-fs .stv-stage { display: none; }
   .hist-body {
     flex: 1; min-height: 0; overflow: auto; background: var(--bg);
     border: 1px solid var(--border); border-radius: 8px;
@@ -1468,7 +1488,7 @@
   html.hx .prompt-wrap { background: rgba(1,8,15,0.85); }
 
   /* ── terminal view: chrome only — the terminal itself stays a clean opaque slab ── */
-  html.hx :is(.stv-header, .stv-inputbar, .stv-keybar, .stv-tabbar, .quickbar, .prompt-bar, .attach-row, .search-bar) { background: var(--bg2); }
+  html.hx :is(.stv-header, .stv-inputbar, .stv-stage, .stv-keybar, .stv-tabbar, .quickbar, .prompt-bar, .attach-row, .search-bar) { background: var(--bg2); }
   html.hx .chat-toolbar { background: var(--bg2); }
   html.hx .stv-status, html.hx .scr-pane-st { text-transform: uppercase; letter-spacing: 0.18em; }
   html.hx .stv-status.live, html.hx .scr-pane-st.live { color: var(--ok); text-shadow: 0 0 8px var(--ok-glow); }
@@ -2352,11 +2372,28 @@
     <div class="sheet-title hist-head">
       <span class="hist-title" id="histTitle">history</span>
       <button type="button" class="hist-btn" id="histWrapBtn" aria-label="Toggle line wrapping">wrap</button>
+      <button type="button" class="hist-btn" id="histFwdBtn" aria-label="Send the text you selected in the history to another session or agent chat">send to</button>
       <button type="button" class="hist-btn" id="histCopyBtn" aria-label="Copy the whole history to the clipboard">copy all</button>
       <button type="button" class="hist-btn" id="histCloseBtn" aria-label="Close history">&times;</button>
     </div>
     <div class="sheet-body hist-body" id="histBody"><pre class="hist-text" id="histText"></pre></div>
     <div class="hist-note" id="histNote"></div>
+  </div>
+</div>
+
+<div class="sheet-backdrop" id="fwdWrap" hidden>
+  <div class="sheet sheet-tall" role="dialog" aria-modal="true" aria-label="Send text to another session">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title hist-head">
+      <span class="hist-title">Send to&hellip;</span>
+      <button type="button" class="hist-btn" id="fwdCloseBtn" aria-label="Cancel sending">&times;</button>
+    </div>
+    <textarea class="fwd-text" id="fwdText" aria-label="Text to send — edit it before choosing where it goes" spellcheck="false"></textarea>
+    <div class="fwd-opts">
+      <span class="fwd-meta" id="fwdMeta"></span>
+      <button type="button" class="hist-btn" id="fwdLabelBtn" aria-pressed="true" aria-label="Add a line saying which session this text came from, so the receiving agent knows it is not your own words">source label</button>
+    </div>
+    <div class="sheet-body" id="fwdList"></div>
   </div>
 </div>
 
@@ -2588,6 +2625,11 @@
     </div>
     <div id="screenTermContainer" class="panes-1"></div>
     <button type="button" class="term-fs-exit" onclick="toggleTermFullscreen(false)" aria-label="Exit full screen">&#10005; exit full</button>
+    <div class="stv-stage" id="termStage" hidden>
+      <button type="button" class="attach-chip" id="termStageChip" aria-label="Review or edit the text waiting to be sent to this session"><span class="attach-chip-name" id="termStageText"></span></button>
+      <span class="stv-stage-hint">goes with send</span>
+      <button type="button" class="attach-chip-x" id="termStageX" aria-label="Discard the text waiting to be sent">&times;</button>
+    </div>
     <form class="stv-inputbar" id="termInputForm">
       <button type="button" class="stv-input-send" id="termAttachBtn" style="font-size:15px" aria-label="Attach a file — uploads it and puts its path in the input">&#128206;</button>
       <button type="button" class="stv-input-send" id="termDlBtn" aria-label="Download the file at the path typed in the input — /tmp files only">&#8595;</button>
@@ -2606,6 +2648,7 @@
       <button type="button" class="stv-key" data-seq="right" aria-label="Send Arrow Right">&rarr;</button>
       <button type="button" class="stv-key" data-seq="tab" aria-label="Send Tab key">tab</button>
       <button type="button" class="stv-key kbd" data-action="copy" aria-label="Copy the selected text, or the whole visible screen, to the clipboard. Long-press and drag on the terminal to select">copy</button>
+      <button type="button" class="stv-key kbd" data-action="sendto" aria-label="Send the selected text, or the whole visible screen, to another session or agent chat on any server. Nothing is sent until you press send there">send&nbsp;to</button>
       <button type="button" class="stv-key kbd" data-action="hist" aria-label="Open the session history as selectable text — scroll, search, copy">hist</button>
       <button type="button" class="stv-key" data-seq="copy" aria-label="Enter screen's own scrollback mode (Ctrl+A left-bracket) — drag or use arrows to scroll, esc to exit">scr</button>
       <button type="button" class="stv-key" data-seq="pgup" aria-label="Send Page Up">pgup</button>
@@ -2938,12 +2981,14 @@
       renderServerDash();
       renderTabs();               // tab labels may resolve to real server names now
       if(pickerOpen)renderTabPicker();
+      renderFwdList();
     });
     socket.on('servers:status',(st)=>{
       serverStatus[st.id]=st;
       updateServerRow(st.id);
       updateDashStats();
       if(pickerOpen)renderTabPicker();
+      renderFwdList();
     });
     socket.on('servers:error',({message})=>{
       if(!$('serverForm').hidden){ $('sfError').textContent=message; $('sfSave').disabled=false; }
@@ -4158,7 +4203,7 @@
       $('termName').textContent='';
       st.textContent=''; st.className='stv-status';
       $('termInput').placeholder='no session';
-      updateWatchBtn();
+      updateWatchBtn(); renderStage();
       return;
     }
     $('termName').textContent=p.name+(screenPanes.size>1?' +'+(screenPanes.size-1):'');
@@ -4166,7 +4211,7 @@
     st.textContent=(live?'live':'idle')+' · '+p.term.cols+'×'+p.term.rows;
     st.className='stv-status '+(live?'live':'idle');
     $('termInput').placeholder='send to '+p.name+'...';
-    updateWatchBtn();
+    updateWatchBtn(); renderStage();
   }
 
   function updatePaneGrid(){
@@ -4264,6 +4309,17 @@
     const f=$('termInput');
     if(!socket||!focusedScreen){showToast('no session');return;}
     const v=f.value;
+    const st=stageHere();
+    if(st){
+      // Staged text goes as ONE bracketed paste, so its newlines are text to
+      // the program rather than a string of Enters. Enter follows separately.
+      sendScreenSeq(fwdPaste((v.trim()?v.trim()+'\n\n':'')+st.body));
+      fwdStage=null; renderStage(); f.value='';
+      if(withEnter)setTimeout(()=>sendScreenSeq('\r'),150);
+      const sp=screenPanes.get(focusedScreen);
+      if(sp){sp.copyMode=false;try{sp.term.scrollToBottom();}catch(_){}}
+      return;
+    }
     if(v===''){ if(withEnter)sendScreenSeq('\r'); return; } // empty send = bare Enter
     sendScreenSeq(withEnter?v+'\r':v);
     f.value='';
@@ -4357,6 +4413,7 @@
     if(k.getAttribute('data-action')==='type'){ termSend(false); return; }
     if(k.getAttribute('data-action')==='copy'){ copyFromTerm(); return; }
     if(k.getAttribute('data-action')==='hist'){ openHistory(); return; }
+    if(k.getAttribute('data-action')==='sendto'){ fwdFromTerm(); return; }
     const key=k.getAttribute('data-seq');
     const seq=SCREEN_KEY_MAP[key];
     if(!seq)return;
@@ -4452,7 +4509,8 @@
         pending.removeAttribute('id');
         const outDiv=document.createElement('div');
         outDiv.className='cmd-output'+(isLong?' collapsed':'');
-        outDiv.innerHTML=`${renderMd(content)}<button class="copy-btn" onclick="copyOutput(this)">copy</button>`;
+        outDiv._raw=content;
+        outDiv.innerHTML=`${renderMd(content)}<button class="copy-btn fwd-btn" onclick="fwdFromChat(this)" aria-label="Send this reply to another session or agent chat">send to</button><button class="copy-btn" onclick="copyOutput(this)">copy</button>`;
         const footer=document.createElement('div');
         footer.className='cmd-footer';
         footer.innerHTML=type==='error'
@@ -4473,7 +4531,8 @@
         el.className='cmd-block';
         const outDiv=document.createElement('div');
         outDiv.className='cmd-output'+(isLong?' collapsed':'');
-        outDiv.innerHTML=`${renderMd(content)}<button class="copy-btn" onclick="copyOutput(this)">copy</button>`;
+        outDiv._raw=content;
+        outDiv.innerHTML=`${renderMd(content)}<button class="copy-btn fwd-btn" onclick="fwdFromChat(this)" aria-label="Send this reply to another session or agent chat">send to</button><button class="copy-btn" onclick="copyOutput(this)">copy</button>`;
         el.appendChild(outDiv);
         if(isLong){
           const exp=document.createElement('div');
@@ -5404,6 +5463,154 @@
     await copyText(text,label);
   }
 
+  // ── Send to… ────────────────────────────────────────
+  // Hand text from one session to another, on any server, by hand. Nothing
+  // is ever delivered automatically: picking a destination only STAGES the
+  // text there (chat: in the message box; terminal: a chip above the input),
+  // and it goes when the user presses send. The source label tells a
+  // receiving agent the text is another session's output, not the user's words.
+  const FWD_MAX=60000;
+  let fwdDraft=null;   // {from} while the sheet is open
+  let fwdStage=null;   // {srv,fullName,body} text waiting on a terminal session
+  let fwdLabelOn=localStorage.getItem('termi_fwdlabel')!=='0';
+
+  // Control bytes never travel: an ESC in forwarded output could close the
+  // paste early and have the rest typed as keystrokes.
+  function fwdClean(t){ return String(t).replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'').replace(/[ \t]+$/gm,'').trim(); }
+  function fwdPaste(t){ return '\x1b[200~'+fwdClean(t).replace(/\n/g,'\r')+'\x1b[201~'; }
+  function fwdBody(text,from){
+    if(!fwdLabelOn||!from)return text;
+    return '[Forwarded by the user from '+from+'. This is that session\'s output, not the user\'s own words.]\n'+text+'\n[End of forwarded text]';
+  }
+  function stageHere(){
+    return fwdStage&&focusedScreen===fwdStage.fullName&&(route.server||curServer)===fwdStage.srv&&route.view==='term'?fwdStage:null;
+  }
+  function renderStage(){
+    const st=stageHere();
+    const row=$('termStage'); if(!row)return;
+    const was=row.hidden; row.hidden=!st;
+    if(st){ const n=st.body.split('\n').length; $('termStageText').textContent='\u21AA '+n+' line'+(n===1?'':'s')+' \u00B7 '+(st.preview||st.body).replace(/\s+/g,' ').slice(0,80); }
+    if(was!==row.hidden)scheduleRefit(60);
+  }
+  $('termStageX').addEventListener('click',()=>{ fwdStage=null; renderStage(); haptic('light'); showToast('discarded'); });
+  $('termStageChip').addEventListener('click',()=>{ const st=fwdStage; if(st)openFwd(st.body,null); });
+
+  function openFwd(text,from,src){
+    text=fwdClean(text);
+    if(!text){ showToast('nothing to send'); return; }
+    if(text.length>FWD_MAX){ text=text.slice(-FWD_MAX); showToast('long text — kept the last '+FWD_MAX+' characters'); }
+    haptic('light');
+    fwdDraft={from,src:src||null};
+    $('fwdText').value=text;
+    $('fwdLabelBtn').hidden=!from;
+    syncFwdOpts();
+    $('fwdWrap').hidden=false;
+    renderFwdList();
+    if(socket&&connected)socket.emit('servers:list');
+  }
+  function closeFwd(){ $('fwdWrap').hidden=true; fwdDraft=null; }
+  function syncFwdOpts(){
+    const on=fwdLabelOn&&fwdDraft&&fwdDraft.from;
+    $('fwdLabelBtn').classList.toggle('on',!!on); $('fwdLabelBtn').setAttribute('aria-pressed',on?'true':'false');
+    const t=$('fwdText').value, n=t?t.split('\n').length:0;
+    $('fwdMeta').textContent=n+' line'+(n===1?'':'s')+(fwdDraft&&fwdDraft.from?' \u00B7 from '+fwdDraft.from:'')+' \u00B7 pick where it goes';
+  }
+  $('fwdCloseBtn').addEventListener('click',closeFwd);
+  $('fwdWrap').addEventListener('click',e=>{ if(e.target===$('fwdWrap'))closeFwd(); });
+  $('fwdText').addEventListener('input',syncFwdOpts);
+  $('fwdLabelBtn').addEventListener('click',()=>{
+    fwdLabelOn=!fwdLabelOn; localStorage.setItem('termi_fwdlabel',fwdLabelOn?'1':'0'); haptic('light'); syncFwdOpts();
+  });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('fwdWrap').hidden)closeFwd(); });
+
+  function renderFwdList(){
+    if($('fwdWrap').hidden)return;
+    const list=$('fwdList'); list.innerHTML='';
+    const row=(name,kind,dot,label,go)=>{
+      const b=document.createElement('button');
+      b.type='button'; b.className='sheet-row';
+      b.innerHTML=`<span class="srv-dot ${dot}"></span><span class="sheet-row-name"></span><span class="fwd-row-kind"></span>`;
+      b.querySelector('.sheet-row-name').textContent=name;
+      b.querySelector('.fwd-row-kind').textContent=kind;
+      b.setAttribute('aria-label',label);
+      b.addEventListener('click',go);
+      list.appendChild(b);
+    };
+    [{id:'local',name:serverLabel('local')},...servers].forEach(s=>{
+      const st=serverStatus[s.id];
+      const head=document.createElement('div');
+      head.className='sheet-srv';
+      head.innerHTML=`<span class="srv-dot ${st?(st.online?'on':'off'):'unk'}"></span><span class="sheet-srv-name"></span><span class="sheet-srv-n"></span>`;
+      head.querySelector('.sheet-srv-name').textContent=s.name;
+      head.querySelector('.sheet-srv-n').textContent=!st?'checking\u2026':(st.online===false?'offline':'');
+      list.appendChild(head);
+      if(st&&st.online===false)return;
+      row('agent chat','chat','on','Put the text in the agent chat box on '+s.name,()=>deliverFwd({srv:s.id,kind:'chat'}));
+      ((st&&st.sessions)||[]).forEach(x=>{
+        const src=fwdDraft&&fwdDraft.src;
+        if(src&&src.srv===s.id&&src.fullName===x.fullName)return;
+        const live=x.status==='attached';
+        row(x.name,'terminal',live?'on':'idle-dot','Stage the text on terminal session '+x.name+' on '+s.name,()=>deliverFwd({srv:s.id,kind:'term',fullName:x.fullName}));
+      });
+    });
+  }
+
+  function deliverFwd(dest){
+    const text=fwdClean($('fwdText').value);
+    if(!text){ showToast('nothing to send'); return; }
+    const body=fwdBody(text,fwdDraft&&fwdDraft.from);
+    closeFwd(); haptic('medium');
+    if(dest.kind==='chat'){
+      fwdStage=null;
+      const fill=()=>{
+        const el=$('input');
+        el.value=(el.value.trim()?el.value.replace(/\s+$/,'')+'\n\n':'')+body;
+        resizeTA(el); $('sendBtn').disabled=!connected;
+        el.focus(); try{el.setSelectionRange(0,0); el.scrollTop=0;}catch(_){}
+      };
+      const h=srvHash(dest.srv,'chat');
+      // Fill AFTER the route applies: switching server resets the chat view.
+      if(location.hash===h)fill(); else { window.addEventListener('hashchange',()=>setTimeout(fill,0),{once:true}); location.hash=h; }
+      showToast('in the chat box \u2014 add your note and send');
+    } else {
+      fwdStage={srv:dest.srv,fullName:dest.fullName,body,preview:text};
+      $('app').classList.remove('term-fs');
+      if(route.view==='term'&&(route.server||curServer)===dest.srv&&screenPanes.has(dest.fullName)){ focusPane(dest.fullName); }
+      else openTabFromPicker(dest.srv,dest.fullName);
+      renderStage();
+      showToast('staged \u2014 press send to deliver');
+    }
+  }
+
+  function fwdFromTerm(){
+    const p=screenPanes.get(focusedScreen);
+    if(!p){ showToast('no session'); return; }
+    let text=p.term.hasSelection&&p.term.hasSelection()?p.term.getSelection():'';
+    if(!text||!text.trim())text=termVisibleText(p.term);
+    openFwd(text,'terminal session "'+p.name+'" on '+serverLabel(p.serverId),{srv:p.serverId,fullName:focusedScreen});
+  }
+  function fwdFromChat(btn){
+    const out=btn.closest('.cmd-output');
+    let text=out._raw;
+    if(text==null){ const clone=out.cloneNode(true); clone.querySelectorAll('.copy-btn').forEach(b=>b.remove()); text=clone.textContent; }
+    openFwd(text,'the agent chat on '+serverLabel());
+  }
+  // History sheet: tapping a button can clear a touch selection before the
+  // click lands, so remember the last selection made inside the history text.
+  let histSel='';
+  document.addEventListener('selectionchange',()=>{
+    if($('histWrap').hidden)return;
+    const sel=window.getSelection();
+    if(sel&&sel.rangeCount&&!sel.isCollapsed&&$('histText').contains(sel.anchorNode)&&$('histText').contains(sel.focusNode))histSel=sel.toString();
+  });
+  $('histFwdBtn').addEventListener('click',()=>{
+    const p=histFor&&screenPanes.get(histFor);
+    if(!histSel.trim()){ showToast('select the part to send first'); return; }
+    const t=histSel, from=p?'terminal session "'+p.name+'" on '+serverLabel(p.serverId):null;
+    const src=p?{srv:p.serverId,fullName:histFor}:null;
+    closeHistory(); openFwd(t,from,src);
+  });
+
   // ── History sheet ───────────────────────────────────
   // screen's own scrollback (hardcopy -h) as plain text: native scrolling,
   // native selection, wrap toggle — and it covers what happened while this
@@ -5414,7 +5621,7 @@
   function openHistory(){
     const p=screenPanes.get(focusedScreen);
     if(!p){ showToast('no session'); return; }
-    haptic('light'); histFor=focusedScreen;
+    haptic('light'); histFor=focusedScreen; histSel='';
     $('histTitle').textContent='history · '+p.name;
     $('histText').classList.toggle('wrap',histWrapOn); $('histWrapBtn').classList.toggle('on',histWrapOn);
     $('histText').textContent=termAllText(p.term)||'';
